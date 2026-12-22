@@ -2968,9 +2968,9 @@ const DEFAULT_FM_STORES = [
      * BẢNG THÔNG SỐ ĐỊNH MỨC HỆ THỐNG (SYSTEM_CONFIG)
      * Giải trình căn cứ nghiệp vụ kiểm toán theo văn bản phân bổ Kênh CHTL Vinamilk:
      * - TOTAL_BHX_SYSTEM: tổng CH BHX toàn hệ thống, tự đếm unique Mã store từ form chỉ tiêu mới nhất mỗi tháng (không khóa cứng).
-     * - GS25_ROUTE_STORES: 72 CH trên tuyến phân phối DC miền Đông (Team Giang quản lý 70 CH).
+     * - GS25_ROUTE_STORES: số CH GS25 team phụ trách, đếm động từ danh sách cửa hàng sau nạp form mỗi tháng (không khóa cứng); giá trị dưới chỉ là fallback khi chưa có danh sách.
      * - GS25_DC_RATIO: 20.46% hạn mức từ 2 Kho DC Tổng (Long Hậu + Bình Điền).
-     * - SE_ROUTE_STORES: 5 CH 7-Eleven thuộc tuyến phụ trách.
+     * - SE_ROUTE_STORES: số CH 7-Eleven team phụ trách, đếm động như GS25; giá trị dưới chỉ là fallback.
      * - SE_DC_RATIO: 3.62% hạn mức từ 2 Kho DC (BW Tân Phú Trung + KCN Tân Bình).
      */
     const SYSTEM_CONFIG = {
@@ -2978,10 +2978,10 @@ const DEFAULT_FM_STORES = [
       TOTAL_FM_SYSTEM: 196,
       FM_ROUTE_STORES: 36,
       FM_DC_RATIO: 0.18367, // Tỷ trọng 18.367% (36 CH Khu vực ÷ 196 CH Toàn hệ thống)
-      GS25_ROUTE_STORES: 72,
-      GS25_DC_RATIO: 0.2046, // Tỷ trọng 20.46% (Tuyến 72 CH)
-      SE_ROUTE_STORES: 5,
-      SE_DC_RATIO: 0.0362 // Tỷ trọng 3.62% (Tuyến 5 CH)
+      GS25_ROUTE_STORES: 75, // fallback T12/2026; số thật đếm động từ cvs_stores
+      GS25_DC_RATIO: 0.2046, // Tỷ trọng 20.46% hạn mức DC
+      SE_ROUTE_STORES: 7, // fallback T12/2026; số thật đếm động từ cvs_stores
+      SE_DC_RATIO: 0.0362 // Tỷ trọng 3.62% hạn mức DC
     };
 
     const DEFAULT_MASTER = {
@@ -4219,9 +4219,16 @@ const DEFAULT_FM_STORES = [
         }
       }
 
-      // Áp dụng định mức tuyến giao nhận DC Vinamilk từ SYSTEM_CONFIG
-      const gs25PerStore = Math.round((totalGs25Dcs * SYSTEM_CONFIG.GS25_DC_RATIO) / SYSTEM_CONFIG.GS25_ROUTE_STORES);
-      const sePerStore = Math.round((totalSeDcs * SYSTEM_CONFIG.SE_DC_RATIO) / SYSTEM_CONFIG.SE_ROUTE_STORES);
+      // Áp dụng định mức tuyến giao nhận DC Vinamilk: mẫu số đếm động số CH
+      // GS25/7-Eleven team phụ trách từ danh sách cửa hàng hiện tại (sau nạp
+      // form chỉ tiêu tháng đó), không khóa cứng; SYSTEM_CONFIG chỉ là fallback.
+      const routeStoresRef = (currentMaster.cvs_stores && currentMaster.cvs_stores.length > 0) ? currentMaster.cvs_stores : (allStoresList.length > 0 ? allStoresList : getInitialStores());
+      const gs25RouteStores = routeStoresRef.filter(s => s.chain === 'GS25').length || SYSTEM_CONFIG.GS25_ROUTE_STORES;
+      const seRouteStores = routeStoresRef.filter(s => s.chain === '7-Eleven' || s.chain === '7E').length || SYSTEM_CONFIG.SE_ROUTE_STORES;
+      const gs25PerStore = Math.round((totalGs25Dcs * SYSTEM_CONFIG.GS25_DC_RATIO) / gs25RouteStores);
+      const sePerStore = Math.round((totalSeDcs * SYSTEM_CONFIG.SE_DC_RATIO) / seRouteStores);
+      console.log(`[GS25] Quỹ tuyến: ${Math.round(totalGs25Dcs * SYSTEM_CONFIG.GS25_DC_RATIO).toLocaleString('vi-VN')} đ | Mẫu số động: ${gs25RouteStores} CH | Định mức: ${gs25PerStore.toLocaleString('vi-VN')} đ/CH`);
+      console.log(`[7-Eleven] Quỹ tuyến: ${Math.round(totalSeDcs * SYSTEM_CONFIG.SE_DC_RATIO).toLocaleString('vi-VN')} đ | Mẫu số động: ${seRouteStores} CH | Định mức: ${sePerStore.toLocaleString('vi-VN')} đ/CH`);
 
       // Đếm động chính xác 100% số cửa hàng phát sinh đơn hàng mát thực tế toàn hệ thống Circle K từ file (loại trừ Kho Khô Nam Tân Uyên)
       const ckPivotKeysWithOrders = Object.keys(ckPivotMap).filter(k => (ckPivotMap[k] || 0) > 0);
