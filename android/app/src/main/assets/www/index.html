@@ -3294,25 +3294,6 @@ const DEFAULT_FM_STORES = [
       }
     }
 
-    // Form chỉ tiêu có thể thiếu dòng Hoàng Đức của PG (vd Bạch Lâm PG/leader
-    // trống trong form T12) nên khi dựng lại danh sách CVS phải giữ cửa hàng
-    // Hoàng Đức đã gán trong master, nếu không thực đạt của PG đó về 0.
-    function ensureHoangDucStores(list) {
-      const result = (list || []).slice();
-      const empNames = new Set((currentMaster.employees || []).map(e => e.name));
-      const known = (currentMaster.cvs_stores || []).concat(getInitialStores());
-      for (const st of known) {
-        if (!st.chain || !st.chain.includes('Hoàng Đức')) continue;
-        if (!empNames.has(st.employee_name)) continue;
-        const dup = result.some(s =>
-          (st.store_code && s.store_code === st.store_code) ||
-          (s.employee_name === st.employee_name &&
-           normalizeText(s.store_address || '') === normalizeText(st.store_address || '')));
-        if (!dup) result.push({ ...st, actual: 0, actual_sales: 0 });
-      }
-      return result;
-    }
-
     async function handleTargetFile(file) {
       if (!file) return;
       showModal('loadingModal', 'Đang phân tích file Target...', 'Đang nhận diện danh sách nhân viên, chỉ tiêu và số cửa hàng BHX...');
@@ -3634,10 +3615,13 @@ const DEFAULT_FM_STORES = [
                 bhx_stores: foundBhxStores[emp.name] !== undefined ? foundBhxStores[emp.name] : emp.bhx_stores
               }));
 
-            // Cập nhật danh sách cửa hàng CVS từ file Target (nếu có chi tiết)
+            // Cập nhật danh sách cửa hàng CVS từ file Target (nếu có chi tiết).
+            // Chỉ lấy cửa hàng thuộc team trong form: dòng trống PG/leader
+            // (vd Hoàng Đức Bạch Lâm T12) bỏ trống, không gán cho PG nào
+            // (chốt của chị Giang 22/12/2026).
             if (foundCvsStores && foundCvsStores.length >= 20) {
-              currentMaster.cvs_stores = ensureHoangDucStores(foundCvsStores);
-              allStoresList = currentMaster.cvs_stores;
+              currentMaster.cvs_stores = foundCvsStores;
+              allStoresList = foundCvsStores;
             }
 
             // Cập nhật chỉ tiêu từng cửa hàng FamilyMart (nếu có từ FORM CHI TIÊU)
@@ -4303,7 +4287,7 @@ const DEFAULT_FM_STORES = [
       const fmPerStore = Math.round(totalActualFmHubs / totalStoresFm); // 3,740,855 đ/CH
 
       const updatedStores = [];
-      const storesRef = ensureHoangDucStores((currentMaster.cvs_stores && currentMaster.cvs_stores.length > 0) ? currentMaster.cvs_stores : (allStoresList.length > 0 ? allStoresList : getInitialStores()));
+      const storesRef = (currentMaster.cvs_stores && currentMaster.cvs_stores.length > 0) ? currentMaster.cvs_stores : (allStoresList.length > 0 ? allStoresList : getInitialStores());
 
       for (let s of storesRef) {
         let actual = 0;
