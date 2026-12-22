@@ -3232,6 +3232,48 @@ const DEFAULT_FM_STORES = [
     // =========================================================================
     // 3. TARGET / KPI PARSER & MANAGEMENT (UP_TARGET)
     // =========================================================================
+    // Áp target trong currentMaster vào báo cáo thực đạt đang có (processedReportData):
+    // cập nhật target/% từng NV + tổng team, chuyển mode target, render lại và
+    // (khi sync=true) đồng bộ cloud để API /api/report?id=latest có target thật.
+    // Thay cho calculateReportData()/renderAllReports() cũ — hai hàm đó không tồn tại,
+    // khiến nạp target xong dashboard vẫn giữ payload Thực Đạt target=0.
+    function applyMasterTargetsToReport(sync) {
+      if (!processedReportData) return;
+      const tgtMap = {};
+      currentMaster.employees.forEach(e => { tgtMap[normalizeText(e.name)] = e; });
+      processedReportData.employees = (processedReportData.employees || [])
+        .filter(e => tgtMap[normalizeText(e.name)])
+        .map(e => {
+          const m = tgtMap[normalizeText(e.name)];
+          const target = m.target || 0;
+          const totalAct = e.total_actual || 0;
+          return {
+            ...e,
+            target: target,
+            bhx_stores: m.bhx_stores !== undefined ? m.bhx_stores : e.bhx_stores,
+            missing: target - totalAct,
+            percent: target > 0 ? parseFloat(((totalAct / target) * 100).toFixed(2)) : 0
+          };
+        });
+      const totalTarget = currentMaster.employees.reduce((a, e) => a + (e.target || 0), 0);
+      processedReportData.total_target = totalTarget;
+      processedReportData.percent_achieved = totalTarget > 0
+        ? parseFloat((((processedReportData.total_actual || 0) / totalTarget) * 100).toFixed(2)) : 0;
+      processedReportData.month = currentMaster.month;
+      processedReportData.year = currentMaster.year;
+      processedReportData.timegone = calculateRealtimeTimegone(currentMaster.month, currentMaster.year);
+      processedReportData.mode = 'target';
+      window.currentReportMode = 'target';
+      try { localStorage.setItem('PREFERRED_REPORT_MODE', 'target'); } catch (e) {}
+      try { localStorage.setItem('PERSISTED_REPORT_DATA', JSON.stringify(processedReportData)); } catch (e) {}
+      renderDashboard(processedReportData);
+      const dash = document.getElementById('reportDashboard');
+      if (dash) dash.style.display = 'block';
+      if (sync && typeof syncLatestReportToCloud === 'function') {
+        syncLatestReportToCloud(processedReportData);
+      }
+    }
+
     async function handleTargetFile(file) {
       if (!file) return;
       showModal('loadingModal', 'Đang phân tích file Target...', 'Đang nhận diện danh sách nhân viên, chỉ tiêu và số cửa hàng BHX...');
@@ -3519,14 +3561,16 @@ const DEFAULT_FM_STORES = [
             // Cập nhật Master Data
             if (detectedMonth) currentMaster.month = detectedMonth;
             currentMaster.year = 2026;
-            currentMaster.employees.forEach(emp => {
-              if (foundTargets[emp.name] !== undefined) {
-                emp.target = Math.round(foundTargets[emp.name]);
-              }
-              if (foundBhxStores[emp.name] !== undefined) {
-                emp.bhx_stores = foundBhxStores[emp.name];
-              }
-            });
+            // Chỉ giữ nhân viên có trong file target: người không có trong file
+            // (vd Võ Thị Hằng khi nạp 320 dòng leader Giang T12) phải bị loại,
+            // nếu không target cũ trong DEFAULT_MASTER/localStorage bị cộng thừa.
+            currentMaster.employees = currentMaster.employees
+              .filter(emp => foundTargets[emp.name] !== undefined)
+              .map(emp => ({
+                ...emp,
+                target: Math.round(foundTargets[emp.name]),
+                bhx_stores: foundBhxStores[emp.name] !== undefined ? foundBhxStores[emp.name] : emp.bhx_stores
+              }));
 
             // Cập nhật danh sách cửa hàng CVS từ file Target (nếu có chi tiết)
             if (foundCvsStores && foundCvsStores.length >= 20) {
@@ -3596,10 +3640,9 @@ const DEFAULT_FM_STORES = [
                   '• Chi tiết từng nhân sự (khớp ô T4 khi lọc):\n' + empListStr + '\n\n' +
                   'Dữ liệu đã được lưu và áp dụng ngay lập tức!');
 
-            // Nếu đã có dữ liệu tính toán trước đó thì tính lại ngay
+            // Áp target mới vào báo cáo thực đạt đang hiển thị + đồng bộ cloud
             if (processedReportData) {
-              calculateReportData();
-              renderAllReports();
+              applyMasterTargetsToReport(true);
             }
           } catch (innerErr) {
             console.error('Lỗi phân tích file Target:', innerErr);
@@ -3700,8 +3743,7 @@ const DEFAULT_FM_STORES = [
         }
         alert('✅ ĐÃ KHÔI PHỤC THÀNH CÔNG TARGET CHUẨN THÁNG 9!\n\n• Tổng Target: ' + formatNumber(currentMaster.employees.reduce((a,b)=>a+(b.target||0),0)) + ' đ\n• Số CH BHX Team: ' + (currentMaster.total_stores_bhx_team || 211) + ' CH\n• Số CH BHX Hệ Thống: ' + (currentMaster.total_stores_bhx || 253) + ' CH\n\nToàn bộ 11 nhân sự đã được áp dụng target chuẩn!');
         if (processedReportData) {
-          calculateReportData();
-          renderAllReports();
+          applyMasterTargetsToReport(true);
         }
       }
     }
@@ -8746,7 +8788,7 @@ const DEFAULT_FM_STORES = [
             // Nếu cache cũ bị cộng dồn vượt quá 15 tỷ hoặc sai tháng, hoặc target cũ (7.625.630.123 đ) hoặc danh mục cũ 138 CH,
             // hoặc cache bị mất target (tổng = 0, do từng đồng bộ payload chế độ Thực Đạt) — Guard 16/10/2026,
             // tự động xóa cache và nạp chuẩn Target & 141 Cửa hàng mới nhất!
-            if (sumTgt === 0 || sumTgt > 15000000000 || parsed.month !== 10 || sumTgt === 7625630123 || !parsed.cvs_stores || parsed.cvs_stores.length < minStores) {
+            if (sumTgt === 0 || sumTgt > 15000000000 || !parsed.month || parsed.month < 10 || sumTgt === 7625630123 || !parsed.cvs_stores || parsed.cvs_stores.length < minStores) {
               console.warn('Phát hiện cache Target/CVS cũ hoặc mất target, tự động cập nhật về Master mới nhất!');
               localStorage.removeItem('CUSTOM_MASTER_DATA');
               currentMaster = JSON.parse(JSON.stringify(DEFAULT_MASTER));
