@@ -3487,6 +3487,13 @@ const DEFAULT_FM_STORES = [
                   if (!matchedEmp) {
                     matchedEmp = currentMaster.employees.find(e => normalizeText(e.name).includes(normPg) || normPg.includes(normalizeText(e.name)));
                   }
+                  // PG thuộc leader Giang chưa có trong master (vd Võ Thị Hằng bị loại
+                  // ở lần nạp form trước) thì tự thêm nhân viên mới từ file,
+                  // không bỏ qua target/cửa hàng của họ.
+                  if (!matchedEmp && leadCol >= 0 && isTeamLeader) {
+                    matchedEmp = { name: pgVal, bhx_stores: 0, target: 0 };
+                    currentMaster.employees.push(matchedEmp);
+                  }
 
                   if (matchedEmp) {
                     empCountMap[matchedEmp.name] = (empCountMap[matchedEmp.name] || 0) + 1;
