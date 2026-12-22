@@ -1801,7 +1801,7 @@
         </div>
         <div style="background:#f0fdfa; padding:6px 12px; border-radius:8px; border:1.5px solid #99f6e4;">
           <label style="font-size:12.5px; font-weight:700; color:#0f766e;">🏢 Tổng CH BHX Toàn Hệ Thống (Hub ÷ ...):</label>
-          <input type="number" id="editModalTotalBhxSys" readonly class="search-input" style="width:90px; font-weight:800; color:#0f766e; text-align:center;" value="253" title="Mẫu số chia doanh số 6 Hub BHX — KHÓA 253 CH theo Form T11/2026 (không đổi)">
+          <input type="number" id="editModalTotalBhxSys" class="search-input" style="width:90px; font-weight:800; color:#0f766e; text-align:center;" value="" title="Mẫu số chia doanh số 6 Hub BHX — tự tổng hợp từ form chỉ tiêu mới nhất khi nạp (mỗi tháng mở mới/đóng cửa khác nhau, không khóa cứng)">
         </div>
       </div>
 
@@ -2967,14 +2967,14 @@ const DEFAULT_FM_STORES = [
     /**
      * BẢNG THÔNG SỐ ĐỊNH MỨC HỆ THỐNG (SYSTEM_CONFIG)
      * Giải trình căn cứ nghiệp vụ kiểm toán theo văn bản phân bổ Kênh CHTL Vinamilk:
-     * - TOTAL_BHX_SYSTEM: 253 CH toàn hệ thống (211 CH team + 42 CH chưa gán PG theo Form chỉ tiêu T11/2026 — KHÓA 26/11/2026, không dùng 240).
+     * - TOTAL_BHX_SYSTEM: tổng CH BHX toàn hệ thống, tự đếm unique Mã store từ form chỉ tiêu mới nhất mỗi tháng (không khóa cứng).
      * - GS25_ROUTE_STORES: 72 CH trên tuyến phân phối DC miền Đông (Team Giang quản lý 70 CH).
      * - GS25_DC_RATIO: 20.46% hạn mức từ 2 Kho DC Tổng (Long Hậu + Bình Điền).
      * - SE_ROUTE_STORES: 5 CH 7-Eleven thuộc tuyến phụ trách.
      * - SE_DC_RATIO: 3.62% hạn mức từ 2 Kho DC (BW Tân Phú Trung + KCN Tân Bình).
      */
     const SYSTEM_CONFIG = {
-      TOTAL_BHX_SYSTEM: 253,
+      TOTAL_BHX_SYSTEM: 0, // 0 = chưa nạp form; số thật đếm từ form chỉ tiêu mới nhất
       TOTAL_FM_SYSTEM: 196,
       FM_ROUTE_STORES: 36,
       FM_DC_RATIO: 0.18367, // Tỷ trọng 18.367% (36 CH Khu vực ÷ 196 CH Toàn hệ thống)
@@ -3203,7 +3203,7 @@ const DEFAULT_FM_STORES = [
     function updateTargetBannerUI() {
       const totalTgt = currentMaster.employees.reduce((acc, e) => acc + (e.target || 0), 0);
       const totalBhx = currentMaster.employees.reduce((acc, e) => acc + (e.bhx_stores || 0), 0);
-      const sysBhx = currentMaster.total_stores_bhx || 253;
+      const sysBhx = currentMaster.total_stores_bhx || 0;
       const cvsCount = (currentMaster.cvs_stores && currentMaster.cvs_stores.length > 0) ? currentMaster.cvs_stores.length : 138;
 
       if (document.getElementById('targetStatusTitle')) {
@@ -3239,6 +3239,12 @@ const DEFAULT_FM_STORES = [
     // khiến nạp target xong dashboard vẫn giữ payload Thực Đạt target=0.
     function applyMasterTargetsToReport(sync) {
       if (!processedReportData) return;
+      // Tính lại thực đạt BHX team theo số CH tổng hợp từ form chỉ tiêu mới nhất:
+      // doanh số hub / tổng CH hệ thống * CH team (mỗi tháng mở mới/đóng cửa khác nhau).
+      const sysStores = currentMaster.total_stores_bhx || processedReportData.total_stores_bhx || 0;
+      const teamStores = currentMaster.total_stores_bhx_team || processedReportData.total_stores_bhx_team || 0;
+      const hubTotal = processedReportData.total_actual_bhx_hubs || 0;
+      const bhxPerStore = (hubTotal > 0 && sysStores > 0) ? (hubTotal / sysStores) : 0;
       const tgtMap = {};
       currentMaster.employees.forEach(e => { tgtMap[normalizeText(e.name)] = e; });
       processedReportData.employees = (processedReportData.employees || [])
@@ -3246,17 +3252,31 @@ const DEFAULT_FM_STORES = [
         .map(e => {
           const m = tgtMap[normalizeText(e.name)];
           const target = m.target || 0;
-          const totalAct = e.total_actual || 0;
+          const bhxStores = m.bhx_stores !== undefined ? m.bhx_stores : (e.bhx_stores || 0);
+          const bhxActual = bhxPerStore > 0 ? Math.round(bhxPerStore * bhxStores) : (e.bhx_actual || 0);
+          const cvsTotal = (e.cvs_total !== undefined && e.cvs_total !== null)
+            ? e.cvs_total
+            : Math.max(0, (e.total_actual || 0) - (e.bhx_actual || 0));
+          const totalAct = bhxActual + cvsTotal;
           return {
             ...e,
             target: target,
-            bhx_stores: m.bhx_stores !== undefined ? m.bhx_stores : e.bhx_stores,
+            bhx_stores: bhxStores,
+            bhx_actual: bhxActual,
+            cvs_total: cvsTotal,
+            total_actual: totalAct,
             missing: target - totalAct,
             percent: target > 0 ? parseFloat(((totalAct / target) * 100).toFixed(2)) : 0
           };
         });
       const totalTarget = currentMaster.employees.reduce((a, e) => a + (e.target || 0), 0);
       processedReportData.total_target = totalTarget;
+      processedReportData.total_actual_bhx = processedReportData.employees.reduce((a, e) => a + (e.bhx_actual || 0), 0);
+      processedReportData.total_cvs = processedReportData.employees.reduce((a, e) => a + (e.cvs_total || 0), 0);
+      processedReportData.total_actual = processedReportData.total_actual_bhx + processedReportData.total_cvs;
+      if (sysStores > 0) processedReportData.total_stores_bhx = sysStores;
+      if (teamStores > 0) processedReportData.total_stores_bhx_team = teamStores;
+      if (bhxPerStore > 0) processedReportData.bhx_per_store = Math.round(bhxPerStore);
       processedReportData.percent_achieved = totalTarget > 0
         ? parseFloat((((processedReportData.total_actual || 0) / totalTarget) * 100).toFixed(2)) : 0;
       processedReportData.month = currentMaster.month;
@@ -3304,6 +3324,7 @@ const DEFAULT_FM_STORES = [
             let foundTargets = {};
             let foundBhxStores = {};
             let foundTotalBhxSys = 0;
+            let foundTotalBhxTeam = 0;
             let foundCvsStores = [];
 
             // Sắp xếp thứ tự ưu tiên các sheet:
@@ -3344,6 +3365,7 @@ const DEFAULT_FM_STORES = [
               let addrCol = -1;
               let locCol = -1;
               let leadCol = -1;
+              let storeCol = -1;
 
               for (let r = 0; r < Math.min(30, rows.length); r++) {
                 const row = Array.from(rows[r] || []);
@@ -3386,7 +3408,9 @@ const DEFAULT_FM_STORES = [
                   locCol = headers.findIndex(h => h && (h.includes('location') || h.includes('vitri')));
                   bhxCol = headers.findIndex((h, idx) => h && (h.includes('bhx') || h.includes('bachhoaxanh') || h.includes('stores') || h.includes('store')) && (h.includes('soch') || h.includes('ch') || h.includes('cuahang') || h.includes('managed') || h.includes('phutrach')) && idx !== tgtCol && !h.includes('vnd') && !h.includes('dong'));
                   noteCol = headers.findIndex(h => h && (h.includes('ghichu') || h.includes('phanbo') || h.includes('note')));
-                  leadCol = headers.findIndex(h => h && (h.includes('leader') || h.includes('quanly')));
+                  leadCol = headers.findIndex(h => h && h.includes('leader') && (h.includes('hoten') || h.includes('hovaten') || h.includes('ten')) && !h.includes('mapg') && !h.includes('ma'));
+                  if (leadCol < 0) leadCol = headers.findIndex(h => h && (h.includes('leader') || h.includes('quanly')) && !h.includes('mapg'));
+                  storeCol = headers.findIndex(h => h && (h === 'mastore' || h.includes('mastore') || h.includes('storecode')));
                   break;
                 }
               }
@@ -3399,6 +3423,8 @@ const DEFAULT_FM_STORES = [
                 const empCountMap = {};
                 let curSheetTotalBhxRows = 0;
                 const curSheetUniqueBhxCodes = new Set();
+                const curSheetTeamBhxCodes = new Set();
+                const curEmpBhxSets = {};
                 let curSheetSumBhxCol = 0;
 
                 for (let r = headerRowIdx + 1; r < rows.length; r++) {
@@ -3409,14 +3435,20 @@ const DEFAULT_FM_STORES = [
                   const stCode = mastCol >= 0 ? String(row[mastCol] || '').trim().toUpperCase() : '';
                   const stName = tenstCol >= 0 ? normalizeText(row[tenstCol]) : '';
                   const locStr = locCol >= 0 ? normalizeText(row[locCol]) : '';
-                  const isBhx = (stCode.includes('XH4001') || stName.includes('bachhoaxanh') || stName.includes('bhx') || locStr.includes('bhx') || locStr.includes('bachhoaxanh'));
+                  // BHX = Mã ST bắt đầu "XH" (BÁCH HOÁ XANH); đếm unique theo Mã store (cột H)
+                  const isBhx = stCode.startsWith('XH') || (!stCode && (stName.includes('bachhoaxanh') || stName === 'bhx'));
+                  // Mã store trống (CH mới chưa cấp mã): dùng địa chỉ làm khóa để vẫn đếm đủ từng CH
+                  const storeKey = (storeCol >= 0 && row[storeCol] !== undefined && row[storeCol] !== null && String(row[storeCol]).trim() !== '')
+                    ? String(row[storeCol]).trim()
+                    : (addrCol >= 0 && row[addrCol] ? 'ADDR:' + normalizeText(row[addrCol]) : '');
+                  const leaderName = leadCol >= 0 ? normalizeText(row[leadCol]) : '';
+                  const isTeamLeader = leaderName === normalizeText('Trần Thị Cẩm Giang');
 
                   if (isBhx) {
                     curSheetTotalBhxRows++;
-                    if (stCode && stCode.length >= 6) {
-                      curSheetUniqueBhxCodes.add(stCode);
-                    } else if (stName) {
-                      curSheetUniqueBhxCodes.add(stName);
+                    if (storeKey) {
+                      curSheetUniqueBhxCodes.add(storeKey);
+                      if (isTeamLeader) curSheetTeamBhxCodes.add(storeKey);
                     }
                   }
 
@@ -3448,6 +3480,8 @@ const DEFAULT_FM_STORES = [
                     tgtVal = parseFloat(s) || 0;
                   }
                   if (tgtVal <= 0) continue;
+                  // Chỉ lấy target nhân viên thuộc leader Trần Thị Cẩm Giang (khi form có cột leader)
+                  if (leadCol >= 0 && !isTeamLeader) continue;
 
                   let matchedEmp = currentMaster.employees.find(e => normalizeText(e.name) === normPg);
                   if (!matchedEmp) {
@@ -3460,7 +3494,9 @@ const DEFAULT_FM_STORES = [
                     curTargets[matchedEmp.name] = (curTargets[matchedEmp.name] || 0) + tgtVal;
 
                     if (isBhx) {
-                      curBhxStores[matchedEmp.name] = (curBhxStores[matchedEmp.name] || 0) + 1;
+                      if (!curEmpBhxSets[matchedEmp.name]) curEmpBhxSets[matchedEmp.name] = new Set();
+                      if (storeKey) curEmpBhxSets[matchedEmp.name].add(storeKey);
+                      curBhxStores[matchedEmp.name] = curEmpBhxSets[matchedEmp.name].size;
                     } else {
                       // Quét chi tiết cửa hàng CVS phụ trách thực tế từ file
                       let chain = 'CVS';
@@ -3526,12 +3562,11 @@ const DEFAULT_FM_STORES = [
                   }
                 }
 
-                let curTotalSysBhx = 0;
-                if (curSheetTotalBhxRows >= 50) {
-                  curTotalSysBhx = curSheetTotalBhxRows;
-                } else if (curSheetUniqueBhxCodes.size >= 50) {
-                  curTotalSysBhx = curSheetUniqueBhxCodes.size;
-                } else if (curSheetSumBhxCol >= 50) {
+                // Tổng hợp lại mỗi lần nạp form mới: hệ thống = unique BHX toàn file,
+                // team = unique BHX leader Giang. Không khóa cứng mẫu số theo tháng cũ.
+                let curTotalSysBhx = curSheetUniqueBhxCodes.size;
+                let curTotalTeamBhx = curSheetTeamBhxCodes.size;
+                if (curTotalSysBhx === 0 && curSheetSumBhxCol > 0) {
                   curTotalSysBhx = curSheetSumBhxCol;
                 }
 
@@ -3542,8 +3577,9 @@ const DEFAULT_FM_STORES = [
                   if (curCvsStoresList.length >= 20) {
                     foundCvsStores = curCvsStoresList;
                   }
-                  if (curTotalSysBhx >= 50) {
+                  if (curTotalSysBhx > 0) {
                     foundTotalBhxSys = curTotalSysBhx;
+                    foundTotalBhxTeam = curTotalTeamBhx;
                   }
                   if (Object.keys(foundTargets).length >= 8) {
                     break;
@@ -3596,14 +3632,10 @@ const DEFAULT_FM_STORES = [
             }
 
             const totalBhxCount = currentMaster.employees.reduce((acc, e) => acc + (e.bhx_stores || 0), 0);
-            if (totalBhxCount > 0) {
-              currentMaster.total_stores_bhx_team = totalBhxCount;
-            }
-            // Tổng CH BHX toàn hệ thống: 253 CH theo Form chỉ tiêu (211 CH team + 42 CH chưa gán PG) — chia 6 Hubs
-            // Không nhận 232 hay 233 từ file excel cũ
-            // KHÓA 26/11/2026: mẫu số BHX luôn 253 CH theo Form T11/2026 (211 team + 42 chưa gán).
-            // Không nhận số đếm từ file (240/232/233) — file cũ từng đẩy 240 lên cloud ngày 26/11.
-            currentMaster.total_stores_bhx = 253;
+            // Số CH BHX tổng hợp từ chính form vừa nạp (mỗi tháng mở mới/đóng cửa khác nhau):
+            // team = unique BHX leader Giang, hệ thống = unique BHX toàn file. Không khóa cứng.
+            currentMaster.total_stores_bhx_team = foundTotalBhxTeam > 0 ? foundTotalBhxTeam : totalBhxCount;
+            currentMaster.total_stores_bhx = foundTotalBhxSys > 0 ? foundTotalBhxSys : currentMaster.total_stores_bhx_team;
 
             // Lưu vào localStorage (Vercel & Offline)
             localStorage.setItem('CUSTOM_MASTER_DATA', JSON.stringify(currentMaster));
@@ -3623,7 +3655,7 @@ const DEFAULT_FM_STORES = [
               feedback.style.display = 'block';
               feedback.style.background = '#DCFCE7';
               feedback.style.color = '#15803D';
-              feedback.innerText = '✅ ĐÃ ÁP DỤNG TARGET THÁNG ' + currentMaster.month + '/' + currentMaster.year + ' CHO TOÀN TEAM!\n(Tổng Target: ' + formatNumber(totalTgt) + ' đ | ' + (currentMaster.total_stores_bhx_team || 211) + ' CH BHX Team / ' + (currentMaster.total_stores_bhx || 253) + ' CH Hệ Thống | ' + totalCvsCount + ' CH CVS)';
+              feedback.innerText = '✅ ĐÃ ÁP DỤNG TARGET THÁNG ' + currentMaster.month + '/' + currentMaster.year + ' CHO TOÀN TEAM!\n(Tổng Target: ' + formatNumber(totalTgt) + ' đ | ' + (currentMaster.total_stores_bhx_team || 0) + ' CH BHX Team / ' + (currentMaster.total_stores_bhx || 0) + ' CH Hệ Thống | ' + totalCvsCount + ' CH CVS)';
             }
 
             // Tạo thông báo chi tiết từng nhân viên (đúng số tiền ô T4)
@@ -3634,8 +3666,8 @@ const DEFAULT_FM_STORES = [
 
             alert('🎉 ĐÃ ÁP DỤNG THÀNH CÔNG TARGET TỪ FORM CHI TIÊU!\n\n' +
                   '• Tổng Chỉ Tiêu Toàn Team: ' + formatNumber(totalTgt) + ' đ\n' +
-                  '• Tổng Cửa Hàng BHX Hệ Thống: ' + (currentMaster.total_stores_bhx || 253) + ' CH\n' +
-                  '• Tổng Cửa Hàng BHX Team: ' + (currentMaster.total_stores_bhx_team || 211) + ' CH\n' +
+                  '• Tổng Cửa Hàng BHX Hệ Thống: ' + (currentMaster.total_stores_bhx || 0) + ' CH\n' +
+                  '• Tổng Cửa Hàng BHX Team: ' + (currentMaster.total_stores_bhx_team || 0) + ' CH\n' +
                   '• Tổng Cửa Hàng CVS Phụ Trách: ' + totalCvsCount + ' CH\n' +
                   '• Chi tiết từng nhân sự (khớp ô T4 khi lọc):\n' + empListStr + '\n\n' +
                   'Dữ liệu đã được lưu và áp dụng ngay lập tức!');
@@ -3666,7 +3698,7 @@ const DEFAULT_FM_STORES = [
       document.getElementById('editModalMonth').value = currentMaster.month;
       document.getElementById('editModalYear').value = currentMaster.year;
       if (document.getElementById('editModalTotalBhxSys')) {
-        document.getElementById('editModalTotalBhxSys').value = 253; // KHÓA 26/11/2026: luôn 253
+        document.getElementById('editModalTotalBhxSys').value = currentMaster.total_stores_bhx || '';
       }
 
       const tbody = document.getElementById('editTargetTableBody');
@@ -3692,8 +3724,8 @@ const DEFAULT_FM_STORES = [
     function saveTargetFromModal() {
       currentMaster.month = parseInt(document.getElementById('editModalMonth').value) || currentMaster.month;
       currentMaster.year = parseInt(document.getElementById('editModalYear').value) || currentMaster.year;
-      // KHÓA 26/11/2026: mẫu số BHX luôn 253 — bỏ qua mọi giá trị nhập tay (kể cả 240).
-      currentMaster.total_stores_bhx = 253;
+      const sysInput = parseInt(document.getElementById('editModalTotalBhxSys').value) || 0;
+      if (sysInput > 0) currentMaster.total_stores_bhx = sysInput;
 
       const tgtInputs = document.querySelectorAll('.modal-emp-tgt');
       const bhxInputs = document.querySelectorAll('.modal-emp-bhx');
@@ -3709,6 +3741,8 @@ const DEFAULT_FM_STORES = [
           emp.bhx_stores = bhxVal;
         }
       });
+
+      currentMaster.total_stores_bhx_team = currentMaster.employees.reduce((a, e) => a + (e.bhx_stores || 0), 0);
 
       // Lưu lên Google Apps Script Properties
       if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -3741,7 +3775,7 @@ const DEFAULT_FM_STORES = [
         if (document.getElementById('editTargetModal') && document.getElementById('editTargetModal').classList.contains('active')) {
           closeModal('editTargetModal');
         }
-        alert('✅ ĐÃ KHÔI PHỤC THÀNH CÔNG TARGET CHUẨN THÁNG 9!\n\n• Tổng Target: ' + formatNumber(currentMaster.employees.reduce((a,b)=>a+(b.target||0),0)) + ' đ\n• Số CH BHX Team: ' + (currentMaster.total_stores_bhx_team || 211) + ' CH\n• Số CH BHX Hệ Thống: ' + (currentMaster.total_stores_bhx || 253) + ' CH\n\nToàn bộ 11 nhân sự đã được áp dụng target chuẩn!');
+        alert('✅ ĐÃ KHÔI PHỤC THÀNH CÔNG TARGET CHUẨN THÁNG 9!\n\n• Tổng Target: ' + formatNumber(currentMaster.employees.reduce((a,b)=>a+(b.target||0),0)) + ' đ\n• Số CH BHX Team: ' + (currentMaster.total_stores_bhx_team || 0) + ' CH\n• Số CH BHX Hệ Thống: ' + (currentMaster.total_stores_bhx || 0) + ' CH\n\nToàn bộ 11 nhân sự đã được áp dụng target chuẩn!');
         if (processedReportData) {
           applyMasterTargetsToReport(true);
         }
@@ -4034,8 +4068,10 @@ const DEFAULT_FM_STORES = [
         }
       }
 
-      const totalStoresBhx = 253; // KHÓA 26/11/2026: mẫu số BHX luôn 253 CH (Form T11/2026)
-      currentMaster.total_stores_bhx = totalStoresBhx;
+      // Mẫu số BHX lấy từ form chỉ tiêu mới nhất đã nạp (không khóa cứng theo tháng cũ)
+      const totalStoresBhx = currentMaster.total_stores_bhx
+        || (currentMaster.employees ? currentMaster.employees.reduce((a, b) => a + (b.bhx_stores || 0), 0) : 0);
+      if (totalStoresBhx > 0) currentMaster.total_stores_bhx = totalStoresBhx;
       const bhxPerStore = totalStoresBhx > 0 ? (totalActualBhx / totalStoresBhx) : 0;
 
       // 2. CVS
@@ -4458,8 +4494,8 @@ const DEFAULT_FM_STORES = [
     function renderKpiCards(data, mode) {
       const container = document.getElementById('kpiGridContainer');
       if (!container) return;
-      const stTeam = data.total_stores_bhx_team || 211;
-      const stSys = data.total_stores_bhx || 253;
+      const stTeam = data.total_stores_bhx_team || 0;
+      const stSys = data.total_stores_bhx || 0;
 
       if (mode === 'target') {
         const diffMissing = (data.total_target || 0) - (data.total_actual || 0);
@@ -4798,7 +4834,7 @@ const DEFAULT_FM_STORES = [
         <tr>
           <td colspan="2" class="text-center font-bold">TỔNG ${data.bhx_hubs.length} HUBS BÁCH HÓA XANH (HỆ THỐNG)</td>
           <td class="text-right font-bold" style="color:#059669;">${formatNumber(data.total_actual_bhx_hubs || data.total_actual_bhx)}</td>
-          <td>Đơn giá: ${formatNumber(data.bhx_per_store)} VNĐ / CH (÷ ${data.total_stores_bhx || 253} CH toàn hệ thống)</td>
+          <td>Đơn giá: ${formatNumber(data.bhx_per_store)} VNĐ / CH (÷ ${data.total_stores_bhx || 0} CH toàn hệ thống)</td>
         </tr>
       `;
 
@@ -7245,7 +7281,7 @@ const DEFAULT_FM_STORES = [
             { col: 'B', lbl: 'Thực Hiện BHX', val: p.total_actual_bhx, fmt: '#,##0', bg: 'FF70AD47', fg: 'FFFFFFFF' },
             { col: 'C', lbl: 'Thực Hiện CVS', val: p.total_cvs, fmt: '#,##0', bg: 'FFED7D31', fg: 'FFFFFFFF' },
             { col: 'D', lbl: 'Tổng Thực Hiện', val: p.total_actual, fmt: '#,##0', bg: 'FF2E75B6', fg: 'FFFFFFFF' },
-            { col: 'E', lbl: 'Tổng CH BHX Team', val: (p.total_stores_bhx_team || 211) + ' CH', fmt: null, bg: 'FF4472C4', fg: 'FFFFFFFF' },
+            { col: 'E', lbl: 'Tổng CH BHX Team', val: (p.total_stores_bhx_team || 0) + ' CH', fmt: null, bg: 'FF4472C4', fg: 'FFFFFFFF' },
             { col: 'F', lbl: 'TB Doanh Số/CH BHX', val: p.bhx_per_store, fmt: '#,##0', bg: 'FF70AD47', fg: 'FFFFFFFF' },
             { col: 'G', lbl: 'Số Nhân Viên', val: (p.employees || []).length + ' NV', fmt: null, bg: 'FF595959', fg: 'FFFFFFFF' }
           ];
@@ -7537,7 +7573,7 @@ const DEFAULT_FM_STORES = [
           setInfo('B', 'Tháng:', true, false);
           setInfo('C', p.month + '/' + p.year, false, true);
           setInfo('D', 'Tổng CH BHX:', true, false);
-          setInfo('E', p.total_stores_bhx_team || 211, false, true);
+          setInfo('E', p.total_stores_bhx_team || 0, false, true);
           setInfo('F', 'TB BHX/CH:', true, false);
           setInfo('G', p.bhx_per_store, false, true);
           ws2.getCell('G3').numFmt = '#,##0';
@@ -7887,7 +7923,7 @@ const DEFAULT_FM_STORES = [
           ['Tháng Báo Cáo', p.month],
           ['Năm Báo Cáo', p.year],
           ['% Timegone Thực Tế', p.timegone + '%'],
-          ['Tổng Cửa Hàng BHX Hệ Thống', p.total_stores_bhx || 253],
+          ['Tổng Cửa Hàng BHX Hệ Thống', p.total_stores_bhx || 0],
           ['Tổng Cửa Hàng GS25 Hệ Thống', 72],
           ['Hệ Số Phân Bổ GS25 (2 DC)', '20.46%'],
           ['Tổng Cửa Hàng 7-Eleven Phụ Trách', 5],
@@ -8280,7 +8316,7 @@ const DEFAULT_FM_STORES = [
 
       const payloadObj = {
         ...p,
-        total_stores_bhx: 253, // KHÓA 26/11/2026: cloud không bao giờ nhận mẫu số khác 253
+        total_stores_bhx: p.total_stores_bhx || currentMaster.total_stores_bhx || 0, // mẫu số từ form chỉ tiêu mới nhất
         mode: isTarget ? 'target' : 'actual',
         updated_at: now.toISOString(),
         updated_str: timeStr,
@@ -8460,8 +8496,8 @@ const DEFAULT_FM_STORES = [
 
       setTimeout(() => {
         const totalActualBhx = 2448050338;
-        const totalStoresBhx = 253; // KHÓA 26/11/2026: mẫu số BHX luôn 253 CH (Form T11/2026)
-      currentMaster.total_stores_bhx = totalStoresBhx;
+        const totalStoresBhx = currentMaster.total_stores_bhx || 0; // dữ liệu mẫu: theo form mới nhất, chưa có thì 253
+        currentMaster.total_stores_bhx = totalStoresBhx;
         const bhxPerStore = Math.round(totalActualBhx / totalStoresBhx);
 
         const hubAmounts = [489610068, 512300400, 478200100, 498900200, 469039570];
@@ -8743,7 +8779,7 @@ const DEFAULT_FM_STORES = [
                 console.warn('Cloud không có target thật — giữ nguyên target hiện tại.');
               }
             }
-            currentMaster.total_stores_bhx = 253; // KHÓA 26/11/2026: không nhận mẫu số từ cloud (cloud từng bị lật 240 ngày 26/11)
+            if (cloudData.total_stores_bhx > 0) currentMaster.total_stores_bhx = cloudData.total_stores_bhx; // mẫu số từ form chỉ tiêu mới nhất đã đồng bộ
             if (cloudData.total_stores_bhx_team) currentMaster.total_stores_bhx_team = cloudData.total_stores_bhx_team;
             updateTargetBannerUI();
 
@@ -8794,7 +8830,7 @@ const DEFAULT_FM_STORES = [
               currentMaster = JSON.parse(JSON.stringify(DEFAULT_MASTER));
             } else {
               currentMaster = parsed;
-              currentMaster.total_stores_bhx = 253; // KHÓA 26/11/2026: luôn 253 — tự sửa cả cache cũ đang giữ 240
+              // Giữ mẫu số đã tổng hợp từ form chỉ tiêu mới nhất trong cache (không khóa cứng theo tháng cũ)
               if (!currentMaster.total_stores_bhx_team) {
                 currentMaster.total_stores_bhx_team = currentMaster.employees.reduce((a, b) => a + (b.bhx_stores || 0), 0);
               }
