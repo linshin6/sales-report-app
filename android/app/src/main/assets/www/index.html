@@ -4089,6 +4089,24 @@ const DEFAULT_FM_STORES = [
         ]);
 
         const result = parseAndCalculateReport(wbST, wbCVS);
+
+        // Chốt chặn QC: file KD6 .xlsb đầy đủ (15MB+, sheet SO ~466k dòng,
+        // 9 sheet) SheetJS trên trình duyệt parse không nổi (treo tab), từng
+        // cho kết quả CVS = 0 (GS25/7E/CK/Hoàng Đức = 0, FM dùng số mặc
+        // định) rồi đồng bộ số sai lên cloud ngày 23/12/2026. Nếu CVS đọc
+        // được bằng 0 thì dừng, không render/không đồng bộ, hướng dẫn nạp
+        // file KD6 gộp có cột ITEM_NO thay thế.
+        const cvsCore = (result.employees || []).reduce((a, e) =>
+          a + (e.gs25_actual || 0) + (e.se_actual || 0) + (e.ck_actual || 0) + (e.hd_actual || 0), 0);
+        if (cvsCore === 0 || !(result.total_actual_bhx_hubs > 0)) {
+          closeModal('loadingModal');
+          alert('❌ FILE DOANH SỐ ĐỌC KHÔNG RA DỮ LIỆU — KHÔNG ĐỒNG BỘ CLOUD.\n\n' +
+            (cvsCore === 0
+              ? 'File CVS/KD6 cho GS25 + 7-Eleven + Circle K + Hoàng Đức đều bằng 0. File KD6 .xlsb đầy đủ quá lớn, trình duyệt parse không nổi.\n\nHãy nạp file KD6 GỘP có cột ITEM_NO (file KD6_..._gop_ITEM_NO.xlsx) vào ô File CVS & NPP rồi tổng hợp lại.'
+              : 'File Siêu Thị/ST_KD6 cho doanh số hub BHX bằng 0. Kiểm tra lại file ST_KD6 rồi nạp lại.'));
+          return;
+        }
+
         renderDashboard(result);
         closeModal('loadingModal');
 
