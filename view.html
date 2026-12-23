@@ -1656,6 +1656,7 @@
               <th class="text-right" style="color:#93C5FD; font-size:13px;">TỔNG TH (BHX+CVS)</th>
               <th class="text-center" style="min-width:85px; color:#FDE047;">% ĐẠT</th>
               <th class="text-center" style="min-width:95px;">TRẠNG THÁI</th>
+              <th class="text-center" style="min-width:95px; color:#FDE047;">MHTT (% TH)</th>
             </tr>
           `;
         } else {
@@ -1676,13 +1677,14 @@
       }
 
       tbody.innerHTML = '';
-      let sTgt = 0, sBhx = 0, sGs = 0, sSe = 0, sFm = 0, sCk = 0, sHd = 0, sTot = 0;
+      let sTgt = 0, sBhx = 0, sGs = 0, sSe = 0, sFm = 0, sCk = 0, sHd = 0, sTot = 0, sMhttTgt = 0, sMhttAct = 0;
 
       (data.employees || []).forEach((e, idx) => {
         sTgt += (e.target || 0);
         sBhx += (e.bhx_actual || 0); sGs += (e.gs25_actual || 0); sSe += (e.se_actual || 0);
         sFm += (e.fm_actual || 0); sCk += (e.ck_actual || 0); sHd += (e.hd_actual || 0);
         sTot += (e.total_actual || 0);
+        sMhttTgt += (e.mhtt_target || 0); sMhttAct += (e.mhtt_actual || 0);
 
         if (isTarget) {
           const chipClass = (e.percent >= data.timegone) ? 'chip-pass' : ((e.percent >= data.timegone * 0.75) ? 'chip-warn' : 'chip-fail');
@@ -1701,6 +1703,7 @@
               <td class="text-right font-bold" style="color:#0F766E;">${formatMoney(e.total_actual)}</td>
               <td class="text-center"><span class="${chipClass}">${e.percent}%</span></td>
               <td class="text-center font-bold" style="color:${statusColor};">${e.status}</td>
+              <td class="text-center font-bold" title="Thực đạt MHTT ${formatMoney(e.mhtt_actual || 0)} / Chỉ tiêu MHTT ${formatMoney(e.mhtt_target || 0)}">${(e.mhtt_percent != null ? e.mhtt_percent : (e.mhtt_target > 0 ? parseFloat(((e.mhtt_actual || 0) / e.mhtt_target * 100).toFixed(2)) : 0))}%</td>
             </tr>
           `;
         } else {
@@ -1721,6 +1724,7 @@
       });
 
       const teamPct = sTgt > 0 ? parseFloat(((sTot / sTgt) * 100).toFixed(2)) : (data.percent_achieved || 0);
+      const teamMhttPct = sMhttTgt > 0 ? parseFloat(((sMhttAct / sMhttTgt) * 100).toFixed(2)) : 0;
 
       if (tfoot) {
         if (isTarget) {
@@ -1737,6 +1741,7 @@
               <td class="text-right font-bold" style="color:#93C5FD !important;">${formatMoney(sTot)}</td>
               <td class="text-center font-bold" style="color:#FDE047 !important;">${teamPct}%</td>
               <td class="text-center font-bold">--</td>
+              <td class="text-center font-bold" style="color:#FDE047 !important;" title="Thực đạt MHTT ${formatMoney(sMhttAct)} / Chỉ tiêu MHTT ${formatMoney(sMhttTgt)}">${teamMhttPct}%</td>
             </tr>
           `;
         } else {
