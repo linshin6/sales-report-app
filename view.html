@@ -572,8 +572,8 @@
           </table>
         </div>
         <div id="mhttGroupsSection" style="margin-top:18px;">
-          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC — THEO DÕI INCENTIVES</div>
-          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Mỗi hạng mục đạt từ 90% được 100.000đ. Tiền hỗ trợ tạm tính chưa gồm thị phần Cat C/D. Hạng mục không có chỉ tiêu hiển thị —.</div>
+          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC</div>
+          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Hạng mục đạt từ 90% tô xanh. Hạng mục không có chỉ tiêu hiển thị —.</div>
           <div class="table-responsive">
             <table id="tableMhttGroups">
               <thead id="theadMhttGroups"></thead>
@@ -1662,12 +1662,11 @@
       };
       thead.innerHTML = '<tr><th class="text-center" style="width:45px;">STT</th><th>NHÂN VIÊN</th>' +
         MHTT_GROUPS.map(g => '<th class="text-center" style="min-width:105px; color:#FDE047;">' + MHTT_GROUP_LABELS[g] + '</th>').join('') +
-        '<th class="text-center" style="min-width:85px;">NHÓM ĐẠT</th><th class="text-right" style="min-width:120px;">HỖ TRỢ TẠM TÍNH</th></tr>';
+        '<th class="text-center" style="min-width:85px;">NHÓM ĐẠT</th></tr>';
       tbody.innerHTML = (data.employees || []).map((e, idx) =>
         '<tr><td class="text-center font-bold">' + (idx + 1) + '</td><td class="font-bold">' + e.name + '</td>' +
         MHTT_GROUPS.map(g => cell(e.mhtt_groups ? e.mhtt_groups[g] : null)).join('') +
-        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td>' +
-        '<td class="text-right font-bold" style="color:#0F766E;">' + formatMoney(e.mhtt_incentive || 0) + 'đ</td></tr>'
+        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td></tr>'
       ).join('');
       const totals = data.mhtt_group_totals || {};
       tfoot.innerHTML = '<tr><td colspan="2" class="text-center font-bold">TỔNG CỘNG TEAM</td>' +
@@ -1676,7 +1675,7 @@
           if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
           return '<td class="text-center font-bold" style="color:' + (gr.percent >= 90 ? '#86EFAC' : '#FCD34D') + ' !important;" title="Thực đạt ' + formatMoney(gr.actual || 0) + ' / Chỉ tiêu ' + formatMoney(gr.target || 0) + '">' + gr.percent + '%</td>';
         }).join('') +
-        '<td></td><td class="text-right font-bold" style="color:#93C5FD !important;">' + formatMoney((data.employees || []).reduce((a, e) => a + (e.mhtt_incentive || 0), 0)) + 'đ</td></tr>';
+        '<td></td></tr>';
     }
 
     function renderTableTeam(data) {

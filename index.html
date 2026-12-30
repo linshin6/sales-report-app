@@ -1380,8 +1380,8 @@
           </table>
         </div>
         <div id="mhttGroupsSection" style="margin-top:18px;">
-          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC — THEO DÕI INCENTIVES</div>
-          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Mỗi hạng mục đạt từ 90% được 100.000đ. Tiền hỗ trợ tạm tính chưa gồm thị phần Cat C/D. Hạng mục không có chỉ tiêu hiển thị —.</div>
+          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC</div>
+          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Hạng mục đạt từ 90% tô xanh. Hạng mục không có chỉ tiêu hiển thị —.</div>
           <div class="table-container">
             <table>
               <thead id="mhttGroupsHead"></thead>
@@ -5020,12 +5020,11 @@ const DEFAULT_FM_STORES = [
       };
       thead.innerHTML = '<tr><th class="text-center" style="width:45px;">STT</th><th>Nhân Viên</th>' +
         MHTT_GROUPS.map(g => '<th class="text-center" style="background:#7C3AED; color:#fff; min-width:105px;">' + MHTT_GROUP_LABELS[g] + '</th>').join('') +
-        '<th class="text-center" style="background:#1F4E78; color:#fff; min-width:85px;">Nhóm đạt</th><th class="text-right" style="background:#0F766E; color:#fff; min-width:120px;">Hỗ trợ tạm tính</th></tr>';
+        '<th class="text-center" style="background:#1F4E78; color:#fff; min-width:85px;">Nhóm đạt</th></tr>';
       tbody.innerHTML = (data.employees || []).map((e, idx) =>
         '<tr><td class="text-center font-bold" style="color:#64748b;">' + (idx + 1) + '</td><td class="font-bold" style="color:#0f172a;">' + e.name + '</td>' +
         MHTT_GROUPS.map(g => cell(e.mhtt_groups ? e.mhtt_groups[g] : null)).join('') +
-        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td>' +
-        '<td class="text-right font-bold" style="color:#0f766e;">' + formatNumber(e.mhtt_incentive || 0) + 'đ</td></tr>'
+        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td></tr>'
       ).join('');
       const totals = data.mhtt_group_totals || {};
       tfoot.innerHTML = '<tr style="background:#0f172a;"><td colspan="2" class="text-center font-bold" style="color:#FFFFFF !important;">TỔNG TEAM</td>' +
@@ -5034,7 +5033,7 @@ const DEFAULT_FM_STORES = [
           if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
           return '<td class="text-center font-bold" style="color:' + (gr.percent >= 90 ? '#86EFAC' : '#FCD34D') + ' !important;" title="Thực đạt ' + formatNumber(gr.actual || 0) + ' / Chỉ tiêu ' + formatNumber(gr.target || 0) + '">' + gr.percent + '%</td>';
         }).join('') +
-        '<td></td><td class="text-right font-bold" style="color:#93C5FD !important;">' + formatNumber((data.employees || []).reduce((a, e) => a + (e.mhtt_incentive || 0), 0)) + 'đ</td></tr>';
+        '<td></td></tr>';
     }
     function renderDashboard(data) {
       const mode = window.currentReportMode || 'target';
@@ -7697,7 +7696,7 @@ const DEFAULT_FM_STORES = [
             { width: 3 }, { width: 6 }, { width: 24 }, { width: 18 },
             { width: 16 }, { width: 14 }, { width: 14 }, { width: 14 },
             { width: 14 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 12 },
-            { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 10 }, { width: 14 }
+            { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 10 }
           ];
 
           // Banner B2:S2
@@ -7736,7 +7735,7 @@ const DEFAULT_FM_STORES = [
           g1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
           g1.alignment = { horizontal: 'center', vertical: 'middle' };
 
-          ws2.mergeCells('K5:S5');
+          ws2.mergeCells('K5:R5');
           const g2 = ws2.getCell('K5');
           g2.value = 'ĐÁNH GIÁ';
           g2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -7748,9 +7747,9 @@ const DEFAULT_FM_STORES = [
           const teamHeaders = [
             'STT', 'Nhân Viên', 'Target', 'BHX\n(cố định)', 'GS25', '7-Eleven',
             'FamilyMart', 'Circle K', 'Hoàng Đức', 'Tổng TH\n(BHX+CVS)', '% Đạt',
-            'MHTT 1.1\nSCA+Probi/Star', 'MHTT 1.2\nHy Lạp 100g', 'MHTT 1.3\nGreen Farm', 'MHTT 1.4\nFM 180/240', 'MHTT 1.5\nFM 110', 'Nhóm đạt', 'Hỗ trợ tạm tính'
+            'MHTT 1.1\nSCA+Probi/Star', 'MHTT 1.2\nHy Lạp 100g', 'MHTT 1.3\nGreen Farm', 'MHTT 1.4\nFM 180/240', 'MHTT 1.5\nFM 110', 'Nhóm đạt'
           ];
-          const teamCols = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S'];
+          const teamCols = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R'];
           teamHeaders.forEach((th, idx) => {
             const c = ws2.getCell(teamCols[idx] + '6');
             c.value = th;
@@ -7797,7 +7796,6 @@ const DEFAULT_FM_STORES = [
               if (gr && gr.percent >= 90) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
             });
             setC('R', (emp.mhtt_groups_passed || 0) + '/5', null, true, 'center');
-            setC('S', emp.mhtt_incentive || 0, '#,##0', true, 'right');
             if ((emp.percent || 0) >= p.timegone) {
               pctCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF28E11F' } };
               pctCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF000000' } };
@@ -7859,15 +7857,12 @@ const DEFAULT_FM_STORES = [
             c.alignment = { horizontal: 'center', vertical: 'middle' };
             c.border = thinBorder;
           });
-          ['R','S'].forEach(col => {
-            const c = ws2.getCell(`${col}${totalR}`);
-            c.value = col === 'R' ? '' : p.employees.reduce((a,x)=>a+(x.mhtt_incentive||0),0);
-            if (col === 'S') c.numFmt = '#,##0';
-            c.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
-            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
-            c.alignment = { horizontal: col === 'R' ? 'center' : 'right', vertical: 'middle' };
-            c.border = thinBorder;
-          });
+          const cR = ws2.getCell(`R${totalR}`);
+          cR.value = '';
+          cR.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+          cR.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+          cR.alignment = { horizontal: 'center', vertical: 'middle' };
+          cR.border = thinBorder;
           ws2.getRow(totalR).height = 28;
 
           // Freeze Panes at D7
