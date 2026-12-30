@@ -508,9 +508,6 @@
         <button class="btn-action btn-copy-link" onclick="copyShareLink()" title="Sao chép đường link cố định này để gửi cấp trên hoặc đối tác">
           🔗 Sao Chép Link
         </button>
-        <button class="btn-action btn-download" onclick="downloadExcelReport()" title="Tải file Excel đầy đủ 6 Sheet chuẩn format">
-          📥 Tải File Excel (.xlsx)
-        </button>
       </div>
     </div>
   </header>
@@ -2522,31 +2519,6 @@
       }
     }
 
-    async function downloadExcelReport() {
-      if (!reportData) return;
-      showToast('⏳ Đang khởi tạo file Excel chuẩn format...');
-
-      try {
-        // Tải động builder từ index.html hoặc tạo file trực tiếp
-        if (typeof buildExcelWorkbookClient === 'function') {
-          const wb = await buildExcelWorkbookClient(reportData);
-          const buf = await wb.xlsx.writeBuffer();
-          const fileName = `Team_${reportData.team_lead.replace(/\s+/g, '_')}_Report_Thang_${reportData.month}_${reportData.year}.xlsx`;
-          const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = fileName;
-          a.click();
-          showToast('✅ Đã tải file Excel thành công!');
-        } else {
-          // Redirect to full index app or trigger download
-          window.location.href = 'index.html';
-        }
-      } catch (e) {
-        console.error(e);
-        showToast('❌ Lỗi tạo file Excel: ' + e.message);
-      }
-    }
 
     function openpyxlColLetter(colIdx) {
       let temp = colIdx;
