@@ -505,15 +505,8 @@
         <button class="btn-action" style="background:rgba(255,255,255,0.18); color:#FFFFFF; border:1px solid rgba(255,255,255,0.3);" onclick="refreshLatestReport()" title="Bấm để tải lại số liệu thực đạt mới nhất ngay lập tức">
           🔄 Tải Lại Mới Nhất
         </button>
-        <button class="btn-action" style="background:#0F766E; color:#FFFFFF;" onclick="document.getElementById('inputViewTargetFile').click()" title="Nạp file Target FORM CHI TIÊU (.xlsb, .xlsx) để cập nhật chỉ tiêu trực tiếp trên link">
-          📁 Nạp Target Mới
-        </button>
-        <input type="file" id="inputViewTargetFile" accept=".xlsx,.xlsb,.xls,.csv" style="display:none;" onchange="handleTargetUploadInView(this.files[0])">
         <button class="btn-action btn-copy-link" onclick="copyShareLink()" title="Sao chép đường link cố định này để gửi cấp trên hoặc đối tác">
           🔗 Sao Chép Link
-        </button>
-        <button class="btn-action btn-download" onclick="downloadExcelReport()" title="Tải file Excel đầy đủ 6 Sheet chuẩn format">
-          📥 Tải File Excel (.xlsx)
         </button>
       </div>
     </div>
@@ -549,10 +542,11 @@
     <div class="tabs-wrapper">
       <div class="tabs-bar">
         <button class="tab-btn active" onclick="switchTab('tabTeam')">📊 1. Tiến Độ 11 Nhân Viên</button>
-        <button class="tab-btn" onclick="switchTab('tabRank')">🏆 2. Xếp Hạng & Tỷ Trọng</button>
-        <button class="tab-btn" onclick="switchTab('tabBhx')">🚚 3. Phân Bổ 6 Hubs BHX</button>
-        <button class="tab-btn" id="btnTabCvsStores" onclick="switchTab('tabCvsStores')">🏪 4. Chi Tiết Cửa Hàng CVS</button>
-        <button class="tab-btn" onclick="switchTab('tabFmHubs')">🏪 5. Phân Bổ FamilyMart</button>
+        <button class="tab-btn" id="btnTabMhtt" onclick="switchTab('tabMhtt')">🎯 2. MHTT 5 Hạng Mục</button>
+        <button class="tab-btn" onclick="switchTab('tabRank')">🏆 3. Xếp Hạng & Tỷ Trọng</button>
+        <button class="tab-btn" onclick="switchTab('tabBhx')">🚚 4. Phân Bổ 6 Hubs BHX</button>
+        <button class="tab-btn" id="btnTabCvsStores" onclick="switchTab('tabCvsStores')">🏪 5. Chi Tiết Cửa Hàng CVS</button>
+        <button class="tab-btn" onclick="switchTab('tabFmHubs')">🏪 6. Phân Bổ FamilyMart</button>
       </div>
 
       <!-- TAB 1: TIẾN ĐỘ 11 NHÂN VIÊN -->
@@ -571,9 +565,20 @@
             <tfoot id="tfootTeam"></tfoot>
           </table>
         </div>
-        <div id="mhttGroupsSection" style="margin-top:18px;">
+      </div>
+
+      <!-- TAB MHTT 5 HẠNG MỤC (sheet riêng, chỉ xem) -->
+      <div class="tab-panel" id="tabMhtt">
+        <div class="panel-toolbar">
+          <div style="font-weight:700; color:#0F172A; font-size:14px;">Bảng MHTT 5 Hạng Mục</div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="zoom-hint-badge">🔍 Vuốt 2 ngón tay thu phóng • Chạm đúp vừa màn hình</span>
+            <button class="btn-action" style="background:#E2E8F0; color:#1E293B;" onclick="captureTable('tableMhttGroups', 'MHTT_5_Hang_Muc')">📸 Copy Ảnh Gửi Zalo</button>
+          </div>
+        </div>
+        <div id="mhttGroupsSection" >
           <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC</div>
-          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Hạng mục đạt từ 90% tô xanh. Hạng mục không có chỉ tiêu hiển thị —.</div>
+          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Hạng mục đạt từ 90% tô xanh. Hạng mục không có chỉ tiêu hiển thị —. Hỗ trợ tạm tính = số nhóm đạt × 100.000đ, chưa gồm Cat C/D.</div>
           <div class="table-responsive">
             <table id="tableMhttGroups">
               <thead id="theadMhttGroups"></thead>
@@ -1653,8 +1658,9 @@
       const tbody = document.getElementById('tbodyMhttGroups');
       const tfoot = document.getElementById('tfootMhttGroups');
       if (!section || !thead || !tbody || !tfoot) return;
-      if (data.mode !== 'target') { section.style.display = 'none'; return; }
-      section.style.display = 'block';
+      const tabBtn = document.getElementById('btnTabMhtt');
+      if (data.mode !== 'target') { section.style.display = 'none'; if (tabBtn) tabBtn.style.display = 'none'; return; }
+      section.style.display = 'block'; if (tabBtn) tabBtn.style.display = '';
       const cell = (gr) => {
         if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
         const ok = gr.percent >= 90;
@@ -1662,11 +1668,13 @@
       };
       thead.innerHTML = '<tr><th class="text-center" style="width:45px;">STT</th><th>NHÂN VIÊN</th>' +
         MHTT_GROUPS.map(g => '<th class="text-center" style="min-width:105px; color:#FDE047;">' + MHTT_GROUP_LABELS[g] + '</th>').join('') +
-        '<th class="text-center" style="min-width:85px;">NHÓM ĐẠT</th></tr>';
+        '<th class="text-center" style="min-width:85px;">NHÓM ĐẠT</th>' +
+        '<th class="text-center" style="min-width:130px;">HỖ TRỢ TẠM TÍNH</th></tr>';
       tbody.innerHTML = (data.employees || []).map((e, idx) =>
         '<tr><td class="text-center font-bold">' + (idx + 1) + '</td><td class="font-bold">' + e.name + '</td>' +
         MHTT_GROUPS.map(g => cell(e.mhtt_groups ? e.mhtt_groups[g] : null)).join('') +
-        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td></tr>'
+        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td>' +
+        '<td class="text-right font-bold" style="color:#15803D;">' + formatMoney((e.mhtt_groups_passed || 0) * 100000) + 'đ</td></tr>'
       ).join('');
       const totals = data.mhtt_group_totals || {};
       tfoot.innerHTML = '<tr><td colspan="2" class="text-center font-bold">TỔNG CỘNG TEAM</td>' +
@@ -1675,7 +1683,7 @@
           if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
           return '<td class="text-center font-bold" style="color:' + (gr.percent >= 90 ? '#86EFAC' : '#FCD34D') + ' !important;" title="Thực đạt ' + formatMoney(gr.actual || 0) + ' / Chỉ tiêu ' + formatMoney(gr.target || 0) + '">' + gr.percent + '%</td>';
         }).join('') +
-        '<td></td></tr>';
+        '<td></td><td class="text-right font-bold" style="color:#86EFAC !important;">' + formatMoney((data.employees || []).reduce((a, e) => a + (e.mhtt_groups_passed || 0), 0) * 100000) + 'đ</td></tr>';
     }
 
     function renderTableTeam(data) {
@@ -2526,31 +2534,6 @@
       }
     }
 
-    async function downloadExcelReport() {
-      if (!reportData) return;
-      showToast('⏳ Đang khởi tạo file Excel chuẩn format...');
-
-      try {
-        // Tải động builder từ index.html hoặc tạo file trực tiếp
-        if (typeof buildExcelWorkbookClient === 'function') {
-          const wb = await buildExcelWorkbookClient(reportData);
-          const buf = await wb.xlsx.writeBuffer();
-          const fileName = `Team_${reportData.team_lead.replace(/\s+/g, '_')}_Report_Thang_${reportData.month}_${reportData.year}.xlsx`;
-          const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = fileName;
-          a.click();
-          showToast('✅ Đã tải file Excel thành công!');
-        } else {
-          // Redirect to full index app or trigger download
-          window.location.href = 'index.html';
-        }
-      } catch (e) {
-        console.error(e);
-        showToast('❌ Lỗi tạo file Excel: ' + e.message);
-      }
-    }
 
     function openpyxlColLetter(colIdx) {
       let temp = colIdx;
@@ -3334,175 +3317,6 @@
         return wb;
     }
 
-    async function handleTargetUploadInView(file) {
-      if (!file) return;
-      showToast('⏳ Đang phân tích file Target...');
-
-      try {
-        const reader = new FileReader();
-        reader.onload = async function(e) {
-          try {
-            const data = new Uint8Array(e.target.result);
-            const wb = XLSX.read(data, { type: 'array' });
-            
-            function norm(t) {
-              if (!t) return '';
-              return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[,.\s\-_/()]/g, '');
-            }
-
-            const sortedSheetNames = [...wb.SheetNames].sort((a, b) => {
-              const na = norm(a);
-              const nb = norm(b);
-              const score = s => {
-                if (s.includes('formchitieupg') || s.includes('chitieupg') || s.includes('formchitieu')) return -2;
-                if (s.includes('targett') || s.includes('chitieut')) return 0;
-                if (s.includes('target') || s.includes('chitieu')) return 1;
-                return 4;
-              };
-              return score(na) - score(nb);
-            });
-
-            let detectedMonth = 9;
-            for (let sname of wb.SheetNames) {
-              const m = sname.toLowerCase().match(/(?:t|thang|tháng)[ _-]?(\d{1,2})/);
-              if (m) { detectedMonth = parseInt(m[1]); break; }
-            }
-
-            let foundTargets = {};
-            let foundBhxStores = {};
-            let foundFmStoreTargets = {};
-
-            const teamEmps = (reportData && reportData.employees) ? reportData.employees : (window.MASTER_DATA ? window.MASTER_DATA.employees : []);
-
-            for (let sname of sortedSheetNames) {
-              const ws = wb.Sheets[sname];
-              if (!ws) continue;
-              const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-              if (!rows || rows.length < 2) continue;
-
-              let headerRowIdx = -1;
-              let pgCol = -1, tgtCol = -1, mastCol = -1, tenstCol = -1, addrCol = -1, locCol = -1, bhxCol = -1;
-
-              for (let r = 0; r < Math.min(30, rows.length); r++) {
-                const row = Array.from(rows[r] || []);
-                if (row.filter(c => c !== undefined && c !== null && String(c).trim() !== '').length <= 1) continue;
-                const rowStr = row.map(c => norm(c));
-
-                let pCol = rowStr.findIndex(h => h && (h.includes('hoten') || h.includes('hovaten') || h.includes('tenpg') || h.includes('tennhanvien') || h.includes('employeename') || h.includes('nhanvien') || h.includes('pg') || h.includes('employee')) && !h.includes('leader') && !h.includes('mapg') && !h.includes('stt') && !h.includes('quanly'));
-                if (pCol < 0) pCol = rowStr.findIndex(h => h && (h.includes('ten') || h.includes('name')) && !h.includes('leader') && !h.includes('mapg') && !h.includes('stt'));
-
-                let tCol = rowStr.findIndex(h => h && (h.includes('chitieudoanhsotong') || h.includes('chitieutong') || h.includes('tongtarget') || (h.includes('chitieu') && h.includes('vat')) || (h.includes('target') && h.includes('thang'))) && !h.includes('t8') && !h.includes('chenhlech'));
-                if (tCol < 0) tCol = rowStr.findIndex(h => h && (h.includes('target') || h.includes('chitieu') || h.includes('quota')) && !h.includes('chenhlech'));
-
-                if (pCol >= 0 && tCol >= 0 && pCol !== tCol) {
-                  headerRowIdx = r;
-                  pgCol = pCol; tgtCol = tCol;
-                  mastCol = rowStr.findIndex(h => h && (h.includes('mast') || h.includes('custno') || h.includes('makh')));
-                  tenstCol = rowStr.findIndex(h => h && (h.includes('tenst') || h.includes('outletname') || h.includes('tenchuoi') || h.includes('store') || h.includes('chuoi')));
-                  addrCol = rowStr.findIndex(h => h && (h.includes('diachi') || h.includes('address')));
-                  locCol = rowStr.findIndex(h => h && (h.includes('location') || h.includes('vitri')));
-                  bhxCol = rowStr.findIndex((h, idx) => h && (h.includes('bhx') || h.includes('bachhoaxanh')) && (h.includes('soch') || h.includes('cuahang')) && idx !== tgtCol);
-                  break;
-                }
-              }
-
-              if (headerRowIdx >= 0) {
-                const curTargets = {}, curBhx = {}, curFm = {}, countMap = {};
-
-                for (let r = headerRowIdx + 1; r < rows.length; r++) {
-                  const row = rows[r];
-                  if (!row || row.length <= Math.max(pgCol, tgtCol)) continue;
-                  const pgVal = String(row[pgCol] || '').trim();
-                  const normPg = norm(pgVal);
-                  if (!pgVal || normPg.startsWith('tong') || normPg.startsWith('total')) continue;
-
-                  let rawTgt = row[tgtCol];
-                  if (typeof rawTgt === 'string') rawTgt = rawTgt.replace(/[,.\sđ₫]/g, '');
-                  const tgtVal = parseFloat(rawTgt) || 0;
-                  if (tgtVal <= 0) continue;
-
-                  let matchedEmp = teamEmps.find(e => norm(e.name) === normPg || norm(e.name).includes(normPg) || normPg.includes(norm(e.name)));
-                  if (matchedEmp) {
-                    countMap[matchedEmp.name] = (countMap[matchedEmp.name] || 0) + 1;
-                    curTargets[matchedEmp.name] = (curTargets[matchedEmp.name] || 0) + tgtVal;
-
-                    const stCode = mastCol >= 0 ? String(row[mastCol] || '').toUpperCase() : '';
-                    const stName = tenstCol >= 0 ? norm(row[tenstCol]) : '';
-                    const locStr = locCol >= 0 ? norm(row[locCol]) : '';
-                    if (stCode.includes('XH4001') || stName.includes('bachhoaxanh') || stName.includes('bhx')) {
-                      curBhx[matchedEmp.name] = (curBhx[matchedEmp.name] || 0) + 1;
-                    }
-
-                    if (addrCol >= 0 && (stName.includes('family') || locStr.includes('st00_cvs_fm') || locStr.includes('fm') || stCode.includes('KT3006'))) {
-                      const addrVal = String(row[addrCol] || '').trim();
-                      if (addrVal && tgtVal > 0) curFm[norm(addrVal)] = tgtVal;
-                    }
-                  }
-                }
-
-                if (Object.keys(curTargets).length >= Object.keys(foundTargets).length) {
-                  foundTargets = curTargets;
-                  foundBhxStores = curBhx;
-                  foundFmStoreTargets = curFm;
-                  if (Object.keys(foundTargets).length >= 8) break;
-                }
-              }
-            }
-
-            if (Object.keys(foundTargets).length === 0) {
-              showToast('❌ Không tìm thấy dữ liệu chỉ tiêu nhân viên trong file!');
-              return;
-            }
-
-            if (!reportData) return;
-            reportData.mode = 'target';
-            if (detectedMonth) reportData.month = detectedMonth;
-
-            reportData.employees.forEach(emp => {
-              if (foundTargets[emp.name] !== undefined) {
-                emp.target = Math.round(foundTargets[emp.name]);
-              }
-              if (foundBhxStores[emp.name] !== undefined) {
-                emp.bhx_stores = foundBhxStores[emp.name];
-              }
-              const act = emp.total_actual || ((emp.bhx_actual || 0) + (emp.cvs_total || 0));
-              emp.percent = emp.target > 0 ? parseFloat(((act / emp.target) * 100).toFixed(2)) : 0;
-              emp.status = emp.percent >= reportData.timegone ? 'VƯỢT' : (emp.percent >= reportData.timegone * 0.75 ? 'CẬN' : 'CHẬM');
-            });
-
-            reportData.total_target = reportData.employees.reduce((a, b) => a + (b.target || 0), 0);
-            reportData.percent_achieved = reportData.total_target > 0 ? parseFloat(((reportData.total_actual / reportData.total_target) * 100).toFixed(2)) : 0;
-
-            if (Object.keys(foundFmStoreTargets).length > 0 && reportData.fm_sku_matrix && reportData.fm_sku_matrix.stores) {
-              reportData.fm_sku_matrix.stores.forEach(st => {
-                const nA = norm(st.addr);
-                if (foundFmStoreTargets[nA]) st.target = foundFmStoreTargets[nA];
-              });
-              reportData.fm_sku_matrix.total_target = reportData.fm_sku_matrix.stores.reduce((a, b) => a + (b.target || 0), 0);
-            }
-
-            renderAll(reportData);
-            showToast('🎉 Đã cập nhật Target thành công!');
-            
-            let empListStr = reportData.employees.map((e, idx) => {
-              return `${idx + 1}. ${e.name}: ${formatMoney(e.target)} (${e.bhx_stores} CH BHX)`;
-            }).join('\n');
-
-            alert('🎉 ĐÃ CẬP NHẬT TARGET THÀNH CÔNG CHO 11 NHÂN VIÊN TỪ FORM CHI TIÊU!\n\n' +
-                  '• Tổng Target Mới: ' + formatMoney(reportData.total_target) + '\n' +
-                  '• % Đạt Toàn Team: ' + reportData.percent_achieved + '%\n' +
-                  '• Chi tiết từng nhân sự (khớp ô T4 khi lọc):\n' + empListStr + '\n\n' +
-                  'Bảng xếp hạng và báo cáo trực tuyến đã được tính toán lại ngay lập tức!');
-          } catch (errInner) {
-            console.error(errInner);
-            showToast('❌ Lỗi xử lý file: ' + errInner.message);
-          }
-        };
-        reader.readAsArrayBuffer(file);
-      } catch (err) {
-        showToast('❌ Lỗi đọc file: ' + err.message);
-      }
-    }
 
     window.addEventListener('DOMContentLoaded', init);
     window.addEventListener('focus', () => {

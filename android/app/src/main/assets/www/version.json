@@ -1,15 +1,15 @@
 {
-  "latestVersionCode": 43,
-  "latestVersionName": "1.5.1",
+  "latestVersionCode": 44,
+  "latestVersionName": "1.5.2",
   "minSupportedVersion": 1,
-  "releaseNotes": "✨ [BẢN CẬP NHẬT v1.5.1]\n• Bảng MHTT 5 hạng mục 1.1–1.5 gọn hơn: bỏ cột tiền, giữ % từng hạng mục + số nhóm đạt.",
+  "releaseNotes": "✨ [BẢN CẬP NHẬT v1.5.2]\n• Bảng MHTT 5 hạng mục chuyển qua tab riêng, thêm lại cột Hỗ Trợ Tạm Tính.",
   "apkDownloadUrl": "https://bcgiang.vercel.app/BaoCaoDoanhSo_TeamCamGiang.apk",
   "forceUpdate": false,
   "updatedAt": "2026-12-23T12:45:00Z",
-  "version_name": "1.5.1",
-  "version_code": 43,
+  "version_name": "1.5.2",
+  "version_code": 44,
   "release_date": "30/12/2026",
   "changelog": [
-    "Bảng MHTT 5 hạng mục: bỏ cột tiền, giữ % 1.1–1.5 + nhóm đạt x/5."
+    "MHTT 5 hạng mục: tab riêng + cột Hỗ Trợ Tạm Tính (nhóm đạt × 100.000đ, chưa gồm Cat C/D)."
   ]
 }
