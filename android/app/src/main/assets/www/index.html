@@ -1191,7 +1191,7 @@
             📁 Nạp File Target/Chỉ Tiêu Mới (.xlsx, .csv)
           </button>
           <input type="file" id="inputTargetFile" accept=".xlsx,.xlsb,.xls,.csv,*/*" style="display:none;" onchange="handleTargetFile(this.files[0])">
-          <button class="btn btn-outline" onclick="document.getElementById('inputMhttFile').click()" title="Nạp file Chỉ tiêu MHTT MD00 (danh mục SKU MHTT) trước, rồi nạp cặp file doanh số để tính cột MHTT (% TH)">
+          <button class="btn btn-outline" onclick="document.getElementById('inputMhttFile').click()" title="Nạp file Chỉ tiêu MHTT MD00 (danh mục SKU MHTT) trước, rồi nạp cặp file doanh số để tính % MHTT 5 hạng mục 1.1–1.5">
             🎯 Nạp File MHTT MD00
           </button>
           <input type="file" id="inputMhttFile" accept=".xlsx,.xlsb,.xls,.csv,*/*" style="display:none;" onchange="handleMhttFile(this.files[0])">
@@ -1378,6 +1378,17 @@
             <tbody id="teamTableBody"></tbody>
             <tfoot id="teamTableFoot" style="background:#0f172a; color:white; font-weight:700;"></tfoot>
           </table>
+        </div>
+        <div id="mhttGroupsSection" style="margin-top:18px;">
+          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC — THEO DÕI INCENTIVES</div>
+          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Mỗi hạng mục đạt từ 90% được 100.000đ. Tiền hỗ trợ tạm tính chưa gồm thị phần Cat C/D. Hạng mục không có chỉ tiêu hiển thị —.</div>
+          <div class="table-container">
+            <table>
+              <thead id="mhttGroupsHead"></thead>
+              <tbody id="mhttGroupsBody"></tbody>
+              <tfoot id="mhttGroupsFoot" style="background:#0f172a; color:white; font-weight:700;"></tfoot>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -3273,7 +3284,10 @@ const DEFAULT_FM_STORES = [
             percent: target > 0 ? parseFloat(((totalAct / target) * 100).toFixed(2)) : 0,
             mhtt_target: m.mhtt_target || 0,
             mhtt_actual: e.mhtt_actual || 0,
-            mhtt_percent: (m.mhtt_target > 0) ? parseFloat((((e.mhtt_actual || 0) / m.mhtt_target) * 100).toFixed(2)) : 0
+            mhtt_percent: (m.mhtt_target > 0) ? parseFloat((((e.mhtt_actual || 0) / m.mhtt_target) * 100).toFixed(2)) : 0,
+            mhtt_groups: (() => { const act = {}; MHTT_GROUPS.forEach(g => act[g] = (e.mhtt_groups && e.mhtt_groups[g]) ? (e.mhtt_groups[g].actual || 0) : 0); return buildMhttGroups(m.mhtt_group_targets, act).groups; })(),
+            mhtt_groups_passed: (() => { const act = {}; MHTT_GROUPS.forEach(g => act[g] = (e.mhtt_groups && e.mhtt_groups[g]) ? (e.mhtt_groups[g].actual || 0) : 0); return buildMhttGroups(m.mhtt_group_targets, act).passed; })(),
+            mhtt_incentive: (() => { const act = {}; MHTT_GROUPS.forEach(g => act[g] = (e.mhtt_groups && e.mhtt_groups[g]) ? (e.mhtt_groups[g].actual || 0) : 0); return buildMhttGroups(m.mhtt_group_targets, act).incentive; })()
           };
         });
       const totalTarget = currentMaster.employees.reduce((a, e) => a + (e.target || 0), 0);
@@ -3290,8 +3304,10 @@ const DEFAULT_FM_STORES = [
         ? parseFloat(((processedReportData.total_mhtt_actual / processedReportData.total_mhtt_target) * 100).toFixed(2)) : 0;
       if (currentMaster.mhtt_skus && currentMaster.mhtt_skus.length > 0) {
         processedReportData.mhtt_skus = currentMaster.mhtt_skus;
+        processedReportData.mhtt_sku_groups = currentMaster.mhtt_sku_groups || {};
         processedReportData.mhtt_file = currentMaster.mhtt_file || '';
       }
+      processedReportData.mhtt_group_totals = (() => { const o = {}; MHTT_GROUPS.forEach(g => { const t = processedReportData.employees.reduce((a,e)=>a+((e.mhtt_groups&&e.mhtt_groups[g])?e.mhtt_groups[g].target:0),0); const a2 = processedReportData.employees.reduce((a,e)=>a+((e.mhtt_groups&&e.mhtt_groups[g])?e.mhtt_groups[g].actual:0),0); o[g] = {target:t, actual:a2, percent: t>0?parseFloat(((a2/t)*100).toFixed(2)):null}; }); return o; })();
       processedReportData.percent_achieved = totalTarget > 0
         ? parseFloat((((processedReportData.total_actual || 0) / totalTarget) * 100).toFixed(2)) : 0;
       processedReportData.month = currentMaster.month;
@@ -3309,6 +3325,23 @@ const DEFAULT_FM_STORES = [
       }
     }
 
+    // MHTT 5 hạng mục incentives (chốt 30/12/2026): 1.1=TT5+TT7, 1.2=TT6,
+    // 1.3=TT1+TT2, 1.4=TT3, 1.5=TT4. Nhóm suy từ mã TT trong MD00/form.
+    const MHTT_GROUPS = ['1.1','1.2','1.3','1.4','1.5'];
+    const MHTT_GROUP_LABELS = {'1.1':'1.1 SCA + Probi/Star','1.2':'1.2 SCA Hy Lạp 100g','1.3':'1.3 Green Farm','1.4':'1.4 FM 180/240','1.5':'1.5 FM 110'};
+    const MHTT_TT_TO_GROUP = {'TT1':'1.3','TT2':'1.3','TT3':'1.4','TT4':'1.5','TT5':'1.1','TT6':'1.2','TT7':'1.1'};
+    function emptyMhttGroups(){ const o={}; MHTT_GROUPS.forEach(g=>o[g]=0); return o; }
+    function buildMhttGroups(targets, actuals){
+      const out={}; let passed=0;
+      MHTT_GROUPS.forEach(g=>{
+        const t=Math.round((targets&&targets[g])||0), a=Math.round((actuals&&actuals[g])||0);
+        const pct=t>0?parseFloat(((a/t)*100).toFixed(2)):null;
+        if(pct!==null && pct>=90) passed++;
+        out[g]={target:t,actual:a,percent:pct};
+      });
+      return {groups:out, passed:passed, incentive:passed*100000};
+    }
+
     // Nạp file Chỉ tiêu MHTT MD00: lấy danh mục SKU thuộc nhóm MHTT
     // (sheet "Danh mục MHTT ST", cột SKU). Thực đạt MHTT được tính khi
     // tổng hợp cặp KD6/ST_KD6: lọc dòng bán có ITEM_NO trong danh mục này
@@ -3321,6 +3354,7 @@ const DEFAULT_FM_STORES = [
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
         const skus = new Set();
+        const skuGroups = {};
         for (let sname of wb.SheetNames) {
           const normSheet = normalizeText(sname);
           if (!normSheet.includes('danhmucmhtt')) continue;
@@ -3330,10 +3364,16 @@ const DEFAULT_FM_STORES = [
           const hdr = (rows[0] || []).map(h => normalizeText(h));
           let skuCol = hdr.findIndex(h => h === 'sku' || h.includes('itemno') || h.includes('masp'));
           if (skuCol < 0) skuCol = 1;
+          let ttCol = hdr.findIndex(h => h === 'st');
+          if (ttCol < 0) ttCol = 4;
           for (let r = 1; r < rows.length; r++) {
             const v = rows[r] && rows[r][skuCol] !== undefined && rows[r][skuCol] !== null
               ? String(rows[r][skuCol]).trim().toUpperCase() : '';
-            if (v) skus.add(v);
+            if (v) {
+              skus.add(v);
+              const tt = String((rows[r] && rows[r][ttCol]) || '').trim().toUpperCase();
+              if (MHTT_TT_TO_GROUP[tt]) skuGroups[v] = MHTT_TT_TO_GROUP[tt];
+            }
           }
         }
         closeModal('loadingModal');
@@ -3342,6 +3382,7 @@ const DEFAULT_FM_STORES = [
           return;
         }
         currentMaster.mhtt_skus = Array.from(skus);
+        currentMaster.mhtt_sku_groups = skuGroups;
         currentMaster.mhtt_file = file.name;
         try { localStorage.setItem('CUSTOM_MASTER_DATA', JSON.stringify(currentMaster)); } catch (e) {}
         const feedback = document.getElementById('targetUploadFeedback');
@@ -3349,9 +3390,9 @@ const DEFAULT_FM_STORES = [
           feedback.style.display = 'block';
           feedback.style.background = '#DCFCE7';
           feedback.style.color = '#15803D';
-          feedback.innerText = '✅ ĐÃ NẠP DANH MỤC MHTT MD00: ' + skus.size + ' SKU. Nạp cặp file doanh số KD6/ST_KD6 để tính cột MHTT (% TH).';
+          feedback.innerText = '✅ ĐÃ NẠP DANH MỤC MHTT MD00: ' + skus.size + ' SKU. Nạp cặp file doanh số KD6/ST_KD6 để tính % MHTT 5 hạng mục 1.1–1.5.';
         }
-        alert('🎯 ĐÃ NẠP DANH MỤC MHTT MD00: ' + skus.size + ' SKU.\n\nTiếp theo nạp cặp file doanh số KD6/ST_KD6 (file đầy đủ có cột ITEM_NO) và bấm TỰ ĐỘNG TỔNG HỢP để cột MHTT (% TH) được tính.');
+        alert('🎯 ĐÃ NẠP DANH MỤC MHTT MD00: ' + skus.size + ' SKU.\n\nTiếp theo nạp cặp file doanh số KD6/ST_KD6 (file đầy đủ có cột ITEM_NO) và bấm TỰ ĐỘNG TỔNG HỢP để bảng MHTT 5 hạng mục được tính.');
       } catch (err) {
         console.error('Lỗi phân tích file MHTT MD00:', err);
         closeModal('loadingModal');
@@ -3388,6 +3429,7 @@ const DEFAULT_FM_STORES = [
             // 2. Tìm dòng header chứa PG/Nhân Viên và Chỉ Tiêu/Target
             let foundTargets = {};
             let foundMhttTargets = {};
+            let foundMhttGroupTargets = {};
             let foundBhxStores = {};
             let foundTotalBhxSys = 0;
             let foundTotalBhxTeam = 0;
@@ -3487,6 +3529,7 @@ const DEFAULT_FM_STORES = [
               if (headerRowIdx >= 0) {
                 const curTargets = {};
                 const curMhttTargets = {};
+                const curMhttGroupTargets = {};
                 const curBhxStores = {};
                 const curFmTargets = {};
                 const curCvsStoresList = [];
@@ -3576,6 +3619,14 @@ const DEFAULT_FM_STORES = [
                         if (!isNaN(mv)) mhttSum += mv;
                       }
                       curMhttTargets[matchedEmp.name] = (curMhttTargets[matchedEmp.name] || 0) + mhttSum;
+                      // Chỉ tiêu 5 hạng mục: TTn = cột ST (mhttCol+n-1) + cột CHTL (mhttCol+7+n-1)
+                      if (!curMhttGroupTargets[matchedEmp.name]) curMhttGroupTargets[matchedEmp.name] = emptyMhttGroups();
+                      for (let n = 1; n <= 7; n++) {
+                        const g = MHTT_TT_TO_GROUP['TT' + n];
+                        const vSt = parseFloat(row[mhttCol + n - 1]) || 0;
+                        const vChtl = parseFloat(row[mhttCol + 7 + n - 1]) || 0;
+                        curMhttGroupTargets[matchedEmp.name][g] += vSt + vChtl;
+                      }
                     }
 
                     if (isBhx) {
@@ -3658,6 +3709,7 @@ const DEFAULT_FM_STORES = [
                 if (Object.keys(curTargets).length >= Object.keys(foundTargets).length) {
                   foundTargets = curTargets;
                   foundMhttTargets = curMhttTargets;
+                  foundMhttGroupTargets = curMhttGroupTargets;
                   foundBhxStores = curBhxStores;
                   foundFmStoreTargets = curFmTargets;
                   if (curCvsStoresList.length >= 20) {
@@ -3692,6 +3744,7 @@ const DEFAULT_FM_STORES = [
                 ...emp,
                 target: Math.round(foundTargets[emp.name]),
                 mhtt_target: Math.round(foundMhttTargets[emp.name] || 0),
+                mhtt_group_targets: (() => { const gt = foundMhttGroupTargets[emp.name] || {}; const o = {}; MHTT_GROUPS.forEach(g => o[g] = Math.round(gt[g] || 0)); return o; })(),
                 bhx_stores: foundBhxStores[emp.name] !== undefined ? foundBhxStores[emp.name] : emp.bhx_stores
               }));
 
@@ -4134,12 +4187,16 @@ const DEFAULT_FM_STORES = [
       // MHTT = 0 và ghi log QC, không ước tính.
       const mhttSkuSet = new Set((currentMaster.mhtt_skus || []).map(x => String(x).trim().toUpperCase()));
       const isMhttSku = (v) => mhttSkuSet.size > 0 && v !== undefined && v !== null && mhttSkuSet.has(String(v).trim().toUpperCase());
+      const mhttSkuGroups = currentMaster.mhtt_sku_groups || {};
+      const mhttGroupOf = (v) => (v !== undefined && v !== null) ? (mhttSkuGroups[String(v).trim().toUpperCase()] || null) : null;
+      const addGroupAmt = (obj, v, amt) => { const g = mhttGroupOf(v); if (g) obj[g] = (obj[g] || 0) + amt; };
       let mhttRowsMatched = 0;
       // 1. BHX & WinMart
       const bhxHubAmounts = {};
       DEFAULT_MASTER.bhx_hubs.forEach(h => bhxHubAmounts[h] = 0);
       let totalActualBhx = 0;
       let totalActualBhxMhtt = 0;
+      const bhxGroupMhtt = emptyMhttGroups();
 
       const wmpAmounts = {
         'WMP_DNI_KP_TRUNG_TAM_XUAN_LAP': 0,
@@ -4170,7 +4227,7 @@ const DEFAULT_FM_STORES = [
               if (addr === h || normA === normalizeText(h)) {
                 bhxHubAmounts[h] += amt;
                 totalActualBhx += amt;
-                if (idxItemST >= 0 && isMhttSku(r[idxItemST])) { totalActualBhxMhtt += amt; mhttRowsMatched++; }
+                if (idxItemST >= 0 && isMhttSku(r[idxItemST])) { totalActualBhxMhtt += amt; mhttRowsMatched++; addGroupAmt(bhxGroupMhtt, r[idxItemST], amt); }
                 break;
               }
             }
@@ -4191,6 +4248,7 @@ const DEFAULT_FM_STORES = [
       if (totalStoresBhx > 0) currentMaster.total_stores_bhx = totalStoresBhx;
       const bhxPerStore = totalStoresBhx > 0 ? (totalActualBhx / totalStoresBhx) : 0;
       const bhxMhttPerStore = totalStoresBhx > 0 ? (totalActualBhxMhtt / totalStoresBhx) : 0;
+      const bhxGroupPerStore = {}; MHTT_GROUPS.forEach(g => bhxGroupPerStore[g] = totalStoresBhx > 0 ? (bhxGroupMhtt[g] / totalStoresBhx) : 0);
 
       // 2. CVS
       const gs25Amounts = {};
@@ -4203,14 +4261,19 @@ const DEFAULT_FM_STORES = [
 
       let totalGs25DcsMhtt = 0;
       let totalSeDcsMhtt = 0;
+      const gs25GroupMhtt = emptyMhttGroups();
+      const seGroupMhtt = emptyMhttGroups();
       let ckKhoKhoAmt = 0;
       let ckKhoKhoMhttAmt = 0;
+      const ckKhoGroupMhtt = emptyMhttGroups();
       const ckStoresSo = {};
       const ckStoresMhttSo = {};
+      const ckStoresGroupSo = {};
       const ckPivotMap = {};
       const ckStoreEntries = [];
       const hoangDucStores = { '198 Hùng Vương': 0, 'Bạch Lâm': 0 };
       const hoangDucMhttStores = { '198 Hùng Vương': 0, 'Bạch Lâm': 0 };
+      const hoangDucGroupStores = { '198 Hùng Vương': emptyMhttGroups(), 'Bạch Lâm': emptyMhttGroups() };
 
       // Ưu tiên sheet 'SO' hoặc 'PO'
       let sheetCVS = wbCVS.SheetNames.includes('SO') ? 'SO' : (wbCVS.SheetNames.includes('PO') ? 'PO' : wbCVS.SheetNames[0]);
@@ -4264,11 +4327,11 @@ const DEFAULT_FM_STORES = [
             if (normA.includes('longhau') || normA.includes('h04')) {
               gs25Amounts[DEFAULT_MASTER.gs25_dcs[0]] += amt;
               totalGs25Dcs += amt;
-              if (rowIsMhtt) totalGs25DcsMhtt += amt;
+              if (rowIsMhtt) { totalGs25DcsMhtt += amt; addGroupAmt(gs25GroupMhtt, r[idxItem], amt); }
             } else if (normA.includes('binhdien') || normA.includes('iiib2')) {
               gs25Amounts[DEFAULT_MASTER.gs25_dcs[1]] += amt;
               totalGs25Dcs += amt;
-              if (rowIsMhtt) totalGs25DcsMhtt += amt;
+              if (rowIsMhtt) { totalGs25DcsMhtt += amt; addGroupAmt(gs25GroupMhtt, r[idxItem], amt); }
             }
           }
 
@@ -4277,11 +4340,11 @@ const DEFAULT_FM_STORES = [
             if (normA.includes('tanphutrung') || normA.includes('d2')) {
               seAmounts[DEFAULT_MASTER.se_dcs[0]] += amt;
               totalSeDcs += amt;
-              if (rowIsMhtt) totalSeDcsMhtt += amt;
+              if (rowIsMhtt) { totalSeDcsMhtt += amt; addGroupAmt(seGroupMhtt, r[idxItem], amt); }
             } else if (normA.includes('tanbinh') || normA.includes('ii3')) {
               seAmounts[DEFAULT_MASTER.se_dcs[1]] += amt;
               totalSeDcs += amt;
-              if (rowIsMhtt) totalSeDcsMhtt += amt;
+              if (rowIsMhtt) { totalSeDcsMhtt += amt; addGroupAmt(seGroupMhtt, r[idxItem], amt); }
             }
           }
 
@@ -4302,14 +4365,14 @@ const DEFAULT_FM_STORES = [
                              normA.includes('khokho');
             if (isKhoKho) {
               ckKhoKhoAmt += amt;
-              if (rowIsMhtt) ckKhoKhoMhttAmt += amt;
+              if (rowIsMhtt) { ckKhoKhoMhttAmt += amt; addGroupAmt(ckKhoGroupMhtt, r[idxItem], amt); }
             } else if (amt > 0) {
               const gsc = idxGScode >= 0 ? String(r[idxGScode] || '').trim() : '';
               const prov = idxTinh >= 0 ? String(r[idxTinh] || '').trim() : '';
               const pivotKey = (gsc || prov) ? `${gsc}___${prov}___${cname}___${addr}` : (cname ? `${cname}___${addr}` : addr);
               ckPivotMap[pivotKey] = (ckPivotMap[pivotKey] || 0) + amt;
               ckStoresSo[addr] = (ckStoresSo[addr] || 0) + amt;
-              if (rowIsMhtt) ckStoresMhttSo[addr] = (ckStoresMhttSo[addr] || 0) + amt;
+              if (rowIsMhtt) { ckStoresMhttSo[addr] = (ckStoresMhttSo[addr] || 0) + amt; if (!ckStoresGroupSo[addr]) ckStoresGroupSo[addr] = emptyMhttGroups(); addGroupAmt(ckStoresGroupSo[addr], r[idxItem], amt); }
               ckStoreEntries.push({ cust, cname, addr, amt });
             }
           }
@@ -4318,10 +4381,10 @@ const DEFAULT_FM_STORES = [
           if (cust === 'HD3024' || normCname.includes('hoang duc')) {
             if (addr.includes('198') || normA.includes('hung vuong')) {
               hoangDucStores['198 Hùng Vương'] += amt;
-              if (rowIsMhtt) hoangDucMhttStores['198 Hùng Vương'] += amt;
+              if (rowIsMhtt) { hoangDucMhttStores['198 Hùng Vương'] += amt; addGroupAmt(hoangDucGroupStores['198 Hùng Vương'], r[idxItem], amt); }
             } else if (normA.includes('bach lam') || addr.includes('166')) {
               hoangDucStores['Bạch Lâm'] += amt;
-              if (rowIsMhtt) hoangDucMhttStores['Bạch Lâm'] += amt;
+              if (rowIsMhtt) { hoangDucMhttStores['Bạch Lâm'] += amt; addGroupAmt(hoangDucGroupStores['Bạch Lâm'], r[idxItem], amt); }
             }
           }
         }
@@ -4337,6 +4400,8 @@ const DEFAULT_FM_STORES = [
       const sePerStore = Math.round((totalSeDcs * SYSTEM_CONFIG.SE_DC_RATIO) / seRouteStores);
       const gs25MhttPerStore = Math.round((totalGs25DcsMhtt * SYSTEM_CONFIG.GS25_DC_RATIO) / gs25RouteStores);
       const seMhttPerStore = Math.round((totalSeDcsMhtt * SYSTEM_CONFIG.SE_DC_RATIO) / seRouteStores);
+      const gs25GroupPerStore = {}; MHTT_GROUPS.forEach(g => gs25GroupPerStore[g] = Math.round((gs25GroupMhtt[g] * SYSTEM_CONFIG.GS25_DC_RATIO) / gs25RouteStores));
+      const seGroupPerStore = {}; MHTT_GROUPS.forEach(g => seGroupPerStore[g] = Math.round((seGroupMhtt[g] * SYSTEM_CONFIG.SE_DC_RATIO) / seRouteStores));
       console.log(`[GS25] Quỹ tuyến: ${Math.round(totalGs25Dcs * SYSTEM_CONFIG.GS25_DC_RATIO).toLocaleString('vi-VN')} đ | Mẫu số động: ${gs25RouteStores} CH | Định mức: ${gs25PerStore.toLocaleString('vi-VN')} đ/CH`);
       console.log(`[7-Eleven] Quỹ tuyến: ${Math.round(totalSeDcs * SYSTEM_CONFIG.SE_DC_RATIO).toLocaleString('vi-VN')} đ | Mẫu số động: ${seRouteStores} CH | Định mức: ${sePerStore.toLocaleString('vi-VN')} đ/CH`);
 
@@ -4345,6 +4410,7 @@ const DEFAULT_FM_STORES = [
       let totalCkStoresSystem = Object.keys(ckStoresSo).filter(k => (ckStoresSo[k] || 0) > 0).length;
       const tCk = totalCkStoresSystem > 0 ? Math.round(ckKhoKhoAmt / totalCkStoresSystem) : 0;
       const tCkMhtt = totalCkStoresSystem > 0 ? Math.round(ckKhoKhoMhttAmt / totalCkStoresSystem) : 0;
+      const tCkGroup = {}; MHTT_GROUPS.forEach(g => tCkGroup[g] = totalCkStoresSystem > 0 ? Math.round(ckKhoGroupMhtt[g] / totalCkStoresSystem) : 0);
       console.log(`[MHTT] Danh mục SKU: ${mhttSkuSet.size} | Dòng bán khớp MHTT: ${mhttRowsMatched} | BHX hub MHTT: ${Math.round(totalActualBhxMhtt).toLocaleString('vi-VN')} đ | GS25 DC MHTT: ${Math.round(totalGs25DcsMhtt).toLocaleString('vi-VN')} đ | 7E DC MHTT: ${Math.round(totalSeDcsMhtt).toLocaleString('vi-VN')} đ | CK kho khô MHTT: ${Math.round(ckKhoKhoMhttAmt).toLocaleString('vi-VN')} đ`);
       if (mhttSkuSet.size === 0) console.warn('[MHTT] Chưa nạp file MD00: thực đạt MHTT = 0. Nạp MD00 rồi nạp lại cặp doanh số.');
       else if (mhttRowsMatched === 0) console.warn('[MHTT] Không dòng bán nào khớp danh mục SKU: kiểm tra file doanh số có cột ITEM_NO (file gộp rút gọn không có ITEM_NO thì MHTT = 0).');
@@ -4363,6 +4429,7 @@ const DEFAULT_FM_STORES = [
 
       let totalActualFmHubs = 0;
       let totalActualFmMhttHubs = 0;
+      const fmGroupMhtt = emptyMhttGroups();
       const checkFmRows = (rows) => {
         if (!rows || rows.length === 0) return;
         const hRow = (rows[0] || []).map(h => String(h || '').trim().toUpperCase());
@@ -4403,7 +4470,7 @@ const DEFAULT_FM_STORES = [
                   (normHub.includes('binhduong') && (normA.includes('hungloc') || normA.includes('thuanan') || normA.includes('ct2')))) {
                 hub.amount += amt;
                 totalActualFmHubs += amt;
-                if (idxItemFm >= 0 && isMhttSku(r[idxItemFm])) totalActualFmMhttHubs += amt;
+                if (idxItemFm >= 0 && isMhttSku(r[idxItemFm])) { totalActualFmMhttHubs += amt; addGroupAmt(fmGroupMhtt, r[idxItemFm], amt); }
                 break;
               }
             }
@@ -4422,6 +4489,7 @@ const DEFAULT_FM_STORES = [
       const totalStoresFm = (currentMaster.total_stores_fm && currentMaster.total_stores_fm > 0) ? currentMaster.total_stores_fm : 196;
       const fmPerStore = Math.round(totalActualFmHubs / totalStoresFm); // 3,740,855 đ/CH
       const fmMhttPerStore = Math.round(totalActualFmMhttHubs / totalStoresFm);
+      const fmGroupPerStore = {}; MHTT_GROUPS.forEach(g => fmGroupPerStore[g] = Math.round(fmGroupMhtt[g] / totalStoresFm));
 
       const updatedStores = [];
       const storesRef = (currentMaster.cvs_stores && currentMaster.cvs_stores.length > 0) ? currentMaster.cvs_stores : (allStoresList.length > 0 ? allStoresList : getInitialStores());
@@ -4429,6 +4497,7 @@ const DEFAULT_FM_STORES = [
       for (let s of storesRef) {
         let actual = 0;
         let mhttActual = 0;
+        let mhttGroupActuals = emptyMhttGroups();
         const ch = s.chain;
         const addr = s.store_address;
         const code = s.store_code;
@@ -4436,9 +4505,11 @@ const DEFAULT_FM_STORES = [
         if (ch === 'GS25') {
           actual = gs25PerStore;
           mhttActual = gs25MhttPerStore;
+          mhttGroupActuals = Object.assign({}, gs25GroupPerStore);
         } else if (ch === '7-Eleven' || ch === '7E') {
           actual = sePerStore;
           mhttActual = seMhttPerStore;
+          mhttGroupActuals = Object.assign({}, seGroupPerStore);
         } else if (ch === 'Circle K') {
           let foundAmt = ckStoresSo[addr] || 0;
           let foundAddr = foundAmt ? addr : '';
@@ -4478,17 +4549,21 @@ const DEFAULT_FM_STORES = [
           // MHTT CK: đơn mát MHTT của chính CH + định mức kho khô MHTT;
           // CH không có đơn mát vẫn 0 như doanh số tổng (chưa chốt chia kho khô).
           mhttActual = foundAmt > 0 ? (tCkMhtt + Math.round(ckStoresMhttSo[foundAddr] || 0)) : 0;
+          if (foundAmt > 0) MHTT_GROUPS.forEach(g => mhttGroupActuals[g] = tCkGroup[g] + Math.round((ckStoresGroupSo[foundAddr] || {})[g] || 0));
         } else if (ch.includes('Hoàng Đức')) {
           if (addr.includes('198') || addr.toLowerCase().includes('hùng vương')) {
             actual = Math.round(hoangDucStores['198 Hùng Vương'] || 0);
             mhttActual = Math.round(hoangDucMhttStores['198 Hùng Vương'] || 0);
+            MHTT_GROUPS.forEach(g => mhttGroupActuals[g] = Math.round(hoangDucGroupStores['198 Hùng Vương'][g] || 0));
           } else {
             actual = Math.round(hoangDucStores['Bạch Lâm'] || 0);
             mhttActual = Math.round(hoangDucMhttStores['Bạch Lâm'] || 0);
+            MHTT_GROUPS.forEach(g => mhttGroupActuals[g] = Math.round(hoangDucGroupStores['Bạch Lâm'][g] || 0));
           }
         } else if (ch === 'FamilyMart') {
           actual = fmPerStore;
           mhttActual = fmMhttPerStore;
+          mhttGroupActuals = Object.assign({}, fmGroupPerStore);
         } else if (['WinMart+', 'WMP'].includes(ch)) {
           actual = Math.round(wmpAmounts[code] || 0);
         } else {
@@ -4504,7 +4579,8 @@ const DEFAULT_FM_STORES = [
           address: s.store_address,
           actual: actual,
           actual_sales: actual,
-          mhtt_actual: mhttActual
+          mhtt_actual: mhttActual,
+          mhtt_group_actuals: mhttGroupActuals
         });
       }
 
@@ -4555,6 +4631,9 @@ const DEFAULT_FM_STORES = [
         const mhttAct = Math.round(bhxMhttPerStore * emp.bhx_stores)
           + empStores.reduce((a, st) => a + (st.mhtt_actual || 0), 0);
         const mhttPct = mhttTarget > 0 ? parseFloat(((mhttAct / mhttTarget) * 100).toFixed(2)) : 0;
+        const mhttGroupAct = emptyMhttGroups();
+        MHTT_GROUPS.forEach(g => { mhttGroupAct[g] = Math.round(bhxGroupPerStore[g] * emp.bhx_stores) + empStores.reduce((a, st) => a + ((st.mhtt_group_actuals || {})[g] || 0), 0); });
+        const mhttBuilt = buildMhttGroups(emp.mhtt_group_targets, mhttGroupAct);
         totalCvsTeam += cvsTotal;
         const totalAct = bhxAct + cvsTotal;
         const missing = emp.target - totalAct;
@@ -4579,7 +4658,10 @@ const DEFAULT_FM_STORES = [
           status: status,
           mhtt_target: mhttTarget,
           mhtt_actual: mhttAct,
-          mhtt_percent: mhttPct
+          mhtt_percent: mhttPct,
+          mhtt_groups: mhttBuilt.groups,
+          mhtt_groups_passed: mhttBuilt.passed,
+          mhtt_incentive: mhttBuilt.incentive
         });
       }
 
@@ -4634,6 +4716,8 @@ const DEFAULT_FM_STORES = [
         total_mhtt_actual: employeesSummary.reduce((a, e) => a + (e.mhtt_actual || 0), 0),
         mhtt_percent: (() => { const mt = employeesSummary.reduce((a, e) => a + (e.mhtt_target || 0), 0); const ma = employeesSummary.reduce((a, e) => a + (e.mhtt_actual || 0), 0); return mt > 0 ? parseFloat(((ma / mt) * 100).toFixed(2)) : 0; })(),
         mhtt_skus: Array.from(mhttSkuSet),
+        mhtt_sku_groups: mhttSkuGroups,
+        mhtt_group_totals: (() => { const o = {}; MHTT_GROUPS.forEach(g => { const t = employeesSummary.reduce((a,e)=>a+e.mhtt_groups[g].target,0); const a2 = employeesSummary.reduce((a,e)=>a+e.mhtt_groups[g].actual,0); o[g] = {target:t, actual:a2, percent: t>0?parseFloat(((a2/t)*100).toFixed(2)):null}; }); return o; })(),
         mhtt_file: currentMaster.mhtt_file || '',
         bhx_hubs: bhxHubsFormatted,
         employees: employeesSummary,
@@ -4776,7 +4860,6 @@ const DEFAULT_FM_STORES = [
             <th class="text-right" style="background:#2E75B6; color:#fff;">Tổng TH (BHX+CVS)</th>
             ${isTarget ? '<th class="text-center" style="background:#1F4E78; color:#fff; min-width:85px;">% Đạt</th>' : ''}
             ${isTarget ? '<th class="text-center" style="background:#0F766E; color:#fff; min-width:110px;">Còn Thiếu</th>' : ''}
-            ${isTarget ? '<th class="text-center" style="background:#7C3AED; color:#fff; min-width:95px;" title="Thực đạt MHTT / Chỉ tiêu MHTT">MHTT (% TH)</th>' : ''}
           </tr>
         `;
       }
@@ -4802,7 +4885,6 @@ const DEFAULT_FM_STORES = [
             <td class="text-right font-bold" style="color:#0f766e; background:#F0FDF4;">${formatNumber(e.total_actual)}</td>
             ${isTarget ? '<td class="text-center"><span class="' + chipClass + '">' + pct + '%</span></td>' : ''}
             ${isTarget ? '<td class="text-right" style="font-weight:700;">' + formatNumber(missingAmt) + '</td>' : ''}
-            ${isTarget ? '<td class="text-center" style="font-weight:700; color:#6D28D9;" title="Thực đạt MHTT ' + formatNumber(e.mhtt_actual || 0) + ' / Chỉ tiêu MHTT ' + formatNumber(e.mhtt_target || 0) + '">' + (e.mhtt_target > 0 ? ((typeof e.mhtt_percent === 'number' ? e.mhtt_percent : Number((((e.mhtt_actual || 0) / e.mhtt_target) * 100).toFixed(2))) + '%') : '-') + '</td>' : ''}
           </tr>
         `;
       });
@@ -4824,7 +4906,6 @@ const DEFAULT_FM_STORES = [
           <td class="text-right font-bold" style="color:#93C5FD !important;">${formatNumber(data.total_actual)}</td>
           ${isTarget ? '<td class="text-center"><span class="' + teamChipClass + '">' + teamPct + '%</span></td>' : ''}
           ${isTarget ? '<td class="text-right font-bold" style="color:#FFFFFF !important;">' + formatNumber(teamMissing) + '</td>' : ''}
-          ${isTarget ? '<td class="text-center font-bold" style="color:#DDD6FE !important;" title="Thực đạt MHTT ' + formatNumber((data.employees || []).reduce((acc, x) => acc + (x.mhtt_actual || 0), 0)) + ' / Chỉ tiêu MHTT ' + formatNumber((data.employees || []).reduce((acc, x) => acc + (x.mhtt_target || 0), 0)) + '">' + (((data.employees || []).reduce((acc, x) => acc + (x.mhtt_target || 0), 0)) > 0 ? (Number((((data.employees || []).reduce((acc, x) => acc + (x.mhtt_actual || 0), 0)) / ((data.employees || []).reduce((acc, x) => acc + (x.mhtt_target || 0), 0)) * 100).toFixed(2)) + '%') : '-') + '</td>' : ''}
         </tr>
       `;
     }
@@ -4924,6 +5005,37 @@ const DEFAULT_FM_STORES = [
       }
     }
 
+    function renderMhttGroupsTable(data, mode) {
+      const section = document.getElementById('mhttGroupsSection');
+      const thead = document.getElementById('mhttGroupsHead');
+      const tbody = document.getElementById('mhttGroupsBody');
+      const tfoot = document.getElementById('mhttGroupsFoot');
+      if (!section || !thead || !tbody || !tfoot) return;
+      if (mode !== 'target') { section.style.display = 'none'; return; }
+      section.style.display = 'block';
+      const cell = (gr) => {
+        if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
+        const ok = gr.percent >= 90;
+        return '<td class="text-center" style="font-weight:700; ' + (ok ? 'background:#DCFCE7; color:#15803D;' : 'color:#B45309;') + '" title="Thực đạt ' + formatNumber(gr.actual || 0) + ' / Chỉ tiêu ' + formatNumber(gr.target || 0) + '">' + gr.percent + '%</td>';
+      };
+      thead.innerHTML = '<tr><th class="text-center" style="width:45px;">STT</th><th>Nhân Viên</th>' +
+        MHTT_GROUPS.map(g => '<th class="text-center" style="background:#7C3AED; color:#fff; min-width:105px;">' + MHTT_GROUP_LABELS[g] + '</th>').join('') +
+        '<th class="text-center" style="background:#1F4E78; color:#fff; min-width:85px;">Nhóm đạt</th><th class="text-right" style="background:#0F766E; color:#fff; min-width:120px;">Hỗ trợ tạm tính</th></tr>';
+      tbody.innerHTML = (data.employees || []).map((e, idx) =>
+        '<tr><td class="text-center font-bold" style="color:#64748b;">' + (idx + 1) + '</td><td class="font-bold" style="color:#0f172a;">' + e.name + '</td>' +
+        MHTT_GROUPS.map(g => cell(e.mhtt_groups ? e.mhtt_groups[g] : null)).join('') +
+        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td>' +
+        '<td class="text-right font-bold" style="color:#0f766e;">' + formatNumber(e.mhtt_incentive || 0) + 'đ</td></tr>'
+      ).join('');
+      const totals = data.mhtt_group_totals || {};
+      tfoot.innerHTML = '<tr style="background:#0f172a;"><td colspan="2" class="text-center font-bold" style="color:#FFFFFF !important;">TỔNG TEAM</td>' +
+        MHTT_GROUPS.map(g => {
+          const gr = totals[g];
+          if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
+          return '<td class="text-center font-bold" style="color:' + (gr.percent >= 90 ? '#86EFAC' : '#FCD34D') + ' !important;" title="Thực đạt ' + formatNumber(gr.actual || 0) + ' / Chỉ tiêu ' + formatNumber(gr.target || 0) + '">' + gr.percent + '%</td>';
+        }).join('') +
+        '<td></td><td class="text-right font-bold" style="color:#93C5FD !important;">' + formatNumber((data.employees || []).reduce((a, e) => a + (e.mhtt_incentive || 0), 0)) + 'đ</td></tr>';
+    }
     function renderDashboard(data) {
       const mode = window.currentReportMode || 'target';
 
@@ -4964,6 +5076,7 @@ const DEFAULT_FM_STORES = [
 
       // 3. Tab 1: Tiến độ 11 Nhân Viên
       renderTeamTable(data, mode);
+      renderMhttGroupsTable(data, mode);
 
       // 4. Tab 2: Xếp Hạng Doanh Số
       renderRankTable(data, mode);
@@ -6057,7 +6170,6 @@ const DEFAULT_FM_STORES = [
             <td class="text-right font-bold" style="color:#0f766e; background:#F0FDF4;">${formatNumber(e.total_actual)}</td>
             ${isTarget ? '<td class="text-center"><span class="' + chipClass + '">' + pct + '%</span></td>' : ''}
             ${isTarget ? '<td class="text-right" style="font-weight:700;">' + formatNumber(missingAmt) + '</td>' : ''}
-            ${isTarget ? '<td class="text-center" style="font-weight:700; color:#6D28D9;" title="Thực đạt MHTT ' + formatNumber(e.mhtt_actual || 0) + ' / Chỉ tiêu MHTT ' + formatNumber(e.mhtt_target || 0) + '">' + (e.mhtt_target > 0 ? ((typeof e.mhtt_percent === 'number' ? e.mhtt_percent : Number((((e.mhtt_actual || 0) / e.mhtt_target) * 100).toFixed(2))) + '%') : '-') + '</td>' : ''}
           </tr>
         `;
       });
@@ -7584,11 +7696,12 @@ const DEFAULT_FM_STORES = [
           ws2.columns = [
             { width: 3 }, { width: 6 }, { width: 24 }, { width: 18 },
             { width: 16 }, { width: 14 }, { width: 14 }, { width: 14 },
-            { width: 14 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 12 }
+            { width: 14 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 12 },
+            { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 10 }, { width: 14 }
           ];
 
-          // Banner B2:M2
-          ws2.mergeCells('B2:M2');
+          // Banner B2:S2
+          ws2.mergeCells('B2:S2');
           const wb2 = ws2.getCell('B2');
           wb2.value = 'THEO DÕI DOANH SỐ - TEAM ' + p.team_lead.toUpperCase() + ' - THÁNG ' + p.month + '/' + p.year;
           wb2.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -7623,7 +7736,7 @@ const DEFAULT_FM_STORES = [
           g1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
           g1.alignment = { horizontal: 'center', vertical: 'middle' };
 
-          ws2.mergeCells('K5:M5');
+          ws2.mergeCells('K5:S5');
           const g2 = ws2.getCell('K5');
           g2.value = 'ĐÁNH GIÁ';
           g2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -7634,9 +7747,10 @@ const DEFAULT_FM_STORES = [
           // Subheaders Row 6
           const teamHeaders = [
             'STT', 'Nhân Viên', 'Target', 'BHX\n(cố định)', 'GS25', '7-Eleven',
-            'FamilyMart', 'Circle K', 'Hoàng Đức', 'Tổng TH\n(BHX+CVS)', '% Đạt', 'MHTT (% TH)'
+            'FamilyMart', 'Circle K', 'Hoàng Đức', 'Tổng TH\n(BHX+CVS)', '% Đạt',
+            'MHTT 1.1\nSCA+Probi/Star', 'MHTT 1.2\nHy Lạp 100g', 'MHTT 1.3\nGreen Farm', 'MHTT 1.4\nFM 180/240', 'MHTT 1.5\nFM 110', 'Nhóm đạt', 'Hỗ trợ tạm tính'
           ];
-          const teamCols = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'];
+          const teamCols = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S'];
           teamHeaders.forEach((th, idx) => {
             const c = ws2.getCell(teamCols[idx] + '6');
             c.value = th;
@@ -7675,7 +7789,15 @@ const DEFAULT_FM_STORES = [
 
             // % Đạt formula =K../D..
             const pctCell = setC('L', { formula: `K${r}/D${r}`, result: (emp.percent || 0) / 100 }, '0.0%', true, 'center');
-            setC('M', (emp.mhtt_percent || 0) / 100, '0.0%', true, 'center');
+            ['M','N','O','P','Q'].forEach((col, gi) => {
+              const gr = emp.mhtt_groups ? emp.mhtt_groups[MHTT_GROUPS[gi]] : null;
+              const c = (gr && gr.percent !== null && gr.percent !== undefined)
+                ? setC(col, gr.percent / 100, '0.0%', true, 'center')
+                : setC(col, '—', null, true, 'center');
+              if (gr && gr.percent >= 90) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+            });
+            setC('R', (emp.mhtt_groups_passed || 0) + '/5', null, true, 'center');
+            setC('S', emp.mhtt_incentive || 0, '#,##0', true, 'right');
             if ((emp.percent || 0) >= p.timegone) {
               pctCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF28E11F' } };
               pctCell.font = { name: 'Calibri', bold: true, color: { argb: 'FF000000' } };
@@ -7727,13 +7849,25 @@ const DEFAULT_FM_STORES = [
           pctTot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
           pctTot.alignment = { horizontal: 'center', vertical: 'middle' };
           pctTot.border = thinBorder;
-          const mhttTot = ws2.getCell(`M${totalR}`);
-          mhttTot.value = (p.mhtt_percent || 0) / 100;
-          mhttTot.numFmt = '0.0%';
-          mhttTot.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFDDD6FE' } };
-          mhttTot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
-          mhttTot.alignment = { horizontal: 'center', vertical: 'middle' };
-          mhttTot.border = thinBorder;
+          ['M','N','O','P','Q'].forEach((col, gi) => {
+            const gr = p.mhtt_group_totals ? p.mhtt_group_totals[MHTT_GROUPS[gi]] : null;
+            const c = ws2.getCell(`${col}${totalR}`);
+            c.value = (gr && gr.percent !== null && gr.percent !== undefined) ? gr.percent / 100 : '—';
+            if (gr && gr.percent !== null && gr.percent !== undefined) c.numFmt = '0.0%';
+            c.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFDDD6FE' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+            c.alignment = { horizontal: 'center', vertical: 'middle' };
+            c.border = thinBorder;
+          });
+          ['R','S'].forEach(col => {
+            const c = ws2.getCell(`${col}${totalR}`);
+            c.value = col === 'R' ? '' : p.employees.reduce((a,x)=>a+(x.mhtt_incentive||0),0);
+            if (col === 'S') c.numFmt = '#,##0';
+            c.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+            c.alignment = { horizontal: col === 'R' ? 'center' : 'right', vertical: 'middle' };
+            c.border = thinBorder;
+          });
           ws2.getRow(totalR).height = 28;
 
           // Freeze Panes at D7

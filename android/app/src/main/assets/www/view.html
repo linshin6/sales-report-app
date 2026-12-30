@@ -571,6 +571,17 @@
             <tfoot id="tfootTeam"></tfoot>
           </table>
         </div>
+        <div id="mhttGroupsSection" style="margin-top:18px;">
+          <div style="font-weight:800; font-size:15px; color:#6D28D9; margin-bottom:4px;">🎯 MHTT 5 HẠNG MỤC — THEO DÕI INCENTIVES</div>
+          <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Mỗi hạng mục đạt từ 90% được 100.000đ. Tiền hỗ trợ tạm tính chưa gồm thị phần Cat C/D. Hạng mục không có chỉ tiêu hiển thị —.</div>
+          <div class="table-responsive">
+            <table id="tableMhttGroups">
+              <thead id="theadMhttGroups"></thead>
+              <tbody id="tbodyMhttGroups"></tbody>
+              <tfoot id="tfootMhttGroups"></tfoot>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 2: XẾP HẠNG DOANH SỐ -->
@@ -1611,6 +1622,7 @@
 
       // 1. Render Tab Team
       renderTableTeam(data);
+      renderMhttGroups(data);
 
       // 2. Render Tab Rank
       renderTableRank(data);
@@ -1631,6 +1643,40 @@
       // Setup Pinch Zoom on all tables
       setupTablePinchZoom();
       autoFitTablesOnLandscape();
+    }
+
+    const MHTT_GROUPS = ['1.1','1.2','1.3','1.4','1.5'];
+    const MHTT_GROUP_LABELS = {'1.1':'1.1 SCA + Probi/Star','1.2':'1.2 SCA Hy Lạp 100g','1.3':'1.3 Green Farm','1.4':'1.4 FM 180/240','1.5':'1.5 FM 110'};
+    function renderMhttGroups(data) {
+      const section = document.getElementById('mhttGroupsSection');
+      const thead = document.getElementById('theadMhttGroups');
+      const tbody = document.getElementById('tbodyMhttGroups');
+      const tfoot = document.getElementById('tfootMhttGroups');
+      if (!section || !thead || !tbody || !tfoot) return;
+      if (data.mode !== 'target') { section.style.display = 'none'; return; }
+      section.style.display = 'block';
+      const cell = (gr) => {
+        if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
+        const ok = gr.percent >= 90;
+        return '<td class="text-center font-bold" style="' + (ok ? 'background:#DCFCE7; color:#15803D;' : 'color:#B45309;') + '" title="Thực đạt ' + formatMoney(gr.actual || 0) + ' / Chỉ tiêu ' + formatMoney(gr.target || 0) + '">' + gr.percent + '%</td>';
+      };
+      thead.innerHTML = '<tr><th class="text-center" style="width:45px;">STT</th><th>NHÂN VIÊN</th>' +
+        MHTT_GROUPS.map(g => '<th class="text-center" style="min-width:105px; color:#FDE047;">' + MHTT_GROUP_LABELS[g] + '</th>').join('') +
+        '<th class="text-center" style="min-width:85px;">NHÓM ĐẠT</th><th class="text-right" style="min-width:120px;">HỖ TRỢ TẠM TÍNH</th></tr>';
+      tbody.innerHTML = (data.employees || []).map((e, idx) =>
+        '<tr><td class="text-center font-bold">' + (idx + 1) + '</td><td class="font-bold">' + e.name + '</td>' +
+        MHTT_GROUPS.map(g => cell(e.mhtt_groups ? e.mhtt_groups[g] : null)).join('') +
+        '<td class="text-center font-bold">' + (e.mhtt_groups_passed || 0) + '/5</td>' +
+        '<td class="text-right font-bold" style="color:#0F766E;">' + formatMoney(e.mhtt_incentive || 0) + 'đ</td></tr>'
+      ).join('');
+      const totals = data.mhtt_group_totals || {};
+      tfoot.innerHTML = '<tr><td colspan="2" class="text-center font-bold">TỔNG CỘNG TEAM</td>' +
+        MHTT_GROUPS.map(g => {
+          const gr = totals[g];
+          if (!gr || gr.percent === null || gr.percent === undefined) return '<td class="text-center" style="color:#94a3b8;">—</td>';
+          return '<td class="text-center font-bold" style="color:' + (gr.percent >= 90 ? '#86EFAC' : '#FCD34D') + ' !important;" title="Thực đạt ' + formatMoney(gr.actual || 0) + ' / Chỉ tiêu ' + formatMoney(gr.target || 0) + '">' + gr.percent + '%</td>';
+        }).join('') +
+        '<td></td><td class="text-right font-bold" style="color:#93C5FD !important;">' + formatMoney((data.employees || []).reduce((a, e) => a + (e.mhtt_incentive || 0), 0)) + 'đ</td></tr>';
     }
 
     function renderTableTeam(data) {
@@ -1656,7 +1702,6 @@
               <th class="text-right" style="color:#93C5FD; font-size:13px;">TỔNG TH (BHX+CVS)</th>
               <th class="text-center" style="min-width:85px; color:#FDE047;">% ĐẠT</th>
               <th class="text-center" style="min-width:95px;">TRẠNG THÁI</th>
-              <th class="text-center" style="min-width:95px; color:#FDE047;">MHTT (% TH)</th>
             </tr>
           `;
         } else {
@@ -1703,7 +1748,6 @@
               <td class="text-right font-bold" style="color:#0F766E;">${formatMoney(e.total_actual)}</td>
               <td class="text-center"><span class="${chipClass}">${e.percent}%</span></td>
               <td class="text-center font-bold" style="color:${statusColor};">${e.status}</td>
-              <td class="text-center font-bold" title="Thực đạt MHTT ${formatMoney(e.mhtt_actual || 0)} / Chỉ tiêu MHTT ${formatMoney(e.mhtt_target || 0)}">${(e.mhtt_percent != null ? e.mhtt_percent : (e.mhtt_target > 0 ? parseFloat(((e.mhtt_actual || 0) / e.mhtt_target * 100).toFixed(2)) : 0))}%</td>
             </tr>
           `;
         } else {
@@ -1741,7 +1785,6 @@
               <td class="text-right font-bold" style="color:#93C5FD !important;">${formatMoney(sTot)}</td>
               <td class="text-center font-bold" style="color:#FDE047 !important;">${teamPct}%</td>
               <td class="text-center font-bold">--</td>
-              <td class="text-center font-bold" style="color:#FDE047 !important;" title="Thực đạt MHTT ${formatMoney(sMhttAct)} / Chỉ tiêu MHTT ${formatMoney(sMhttTgt)}">${teamMhttPct}%</td>
             </tr>
           `;
         } else {

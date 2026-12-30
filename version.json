@@ -1,17 +1,16 @@
 {
-  "latestVersionCode": 41,
-  "latestVersionName": "1.4.0",
+  "latestVersionCode": 42,
+  "latestVersionName": "1.5.0",
   "minSupportedVersion": 1,
-  "releaseNotes": "✨ [BẢN CẬP NHẬT v1.4.0]\n• Thêm cột MHTT (% TH) theo từng nhân viên trong báo cáo tổng và trang /r.\n• Thêm ô nạp file MHTT MD00, thực đạt MHTT lọc SKU từ KD6.\n• Chốt chặn QC: không ghi số CVS bằng 0 lên cloud khi file KD6 quá nặng.",
+  "releaseNotes": "✨ [BẢN CẬP NHẬT v1.5.0]\n• Bỏ cột MHTT tổng cũ, thay bằng bảng MHTT 5 hạng mục 1.1–1.5 theo dõi incentives.\n• Mỗi hạng mục đạt từ 90% được 100.000đ, hiển thị số nhóm đạt + hỗ trợ tạm tính.",
   "apkDownloadUrl": "https://bcgiang.vercel.app/BaoCaoDoanhSo_TeamCamGiang.apk",
   "forceUpdate": false,
   "updatedAt": "2026-12-23T12:45:00Z",
-  "version_name": "1.4.0",
-  "version_code": 41,
-  "release_date": "23/12/2026",
+  "version_name": "1.5.0",
+  "version_code": 42,
+  "release_date": "30/12/2026",
   "changelog": [
-    "Thêm cột MHTT (% TH) theo từng nhân viên.",
-    "Ô nạp file MHTT MD00, lọc SKU MHTT từ KD6.",
-    "Chốt chặn QC không đồng bộ cloud khi CVS bằng 0."
+    "Bảng MHTT 5 hạng mục 1.1–1.5, bỏ cột MHTT tổng cũ.",
+    "Số nhóm đạt x/5 + hỗ trợ tạm tính (chưa gồm Cat C/D)."
   ]
 }
