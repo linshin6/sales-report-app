@@ -9093,6 +9093,7 @@ const DEFAULT_FM_STORES = [
             }
             if (cloudData.mhtt_skus && cloudData.mhtt_skus.length > 0) {
               currentMaster.mhtt_skus = cloudData.mhtt_skus;
+              currentMaster.mhtt_sku_groups = cloudData.mhtt_sku_groups || currentMaster.mhtt_sku_groups || {};
               currentMaster.mhtt_file = cloudData.mhtt_file || currentMaster.mhtt_file || '';
             }
             if (cloudData.employees && cloudData.employees.length > 0) {
@@ -9104,7 +9105,8 @@ const DEFAULT_FM_STORES = [
                   name: e.name,
                   bhx_stores: e.bhx_stores || 0,
                   target: e.target || 0,
-                  mhtt_target: e.mhtt_target || 0
+                  mhtt_target: e.mhtt_target || 0,
+                  mhtt_group_targets: (() => { const o = {}; MHTT_GROUPS.forEach(g => o[g] = (e.mhtt_groups && e.mhtt_groups[g]) ? (e.mhtt_groups[g].target || 0) : 0); return o; })()
                 }));
                 try { localStorage.setItem('CUSTOM_MASTER_DATA', JSON.stringify(currentMaster)); } catch (e) {}
               } else {
